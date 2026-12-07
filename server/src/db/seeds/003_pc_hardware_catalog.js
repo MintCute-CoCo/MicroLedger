@@ -220,8 +220,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'Intel Core i5-14400F Desktop Processor',
     categoryName: 'Processors',
     unit: 'pcs',
-    cost_price: '165.00',
-    selling_price: '199.99',
+    cost_price: '3990000',
+    selling_price: '4890000',
     opening_qty: 19,
     sold_qty: 1,
     reorder_level: 5,
@@ -233,8 +233,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'MSI B760M Gaming Plus WiFi DDR4 Motherboard',
     categoryName: 'Motherboards',
     unit: 'pcs',
-    cost_price: '110.00',
-    selling_price: '139.99',
+    cost_price: '2750000',
+    selling_price: '3490000',
     opening_qty: 16,
     sold_qty: 1,
     reorder_level: 4,
@@ -246,8 +246,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'MSI Gaming X Trio AMD Radeon RX 6800 XT 16GB',
     categoryName: 'Graphics Cards',
     unit: 'pcs',
-    cost_price: '420.00',
-    selling_price: '499.99',
+    cost_price: '9800000',
+    selling_price: '11990000',
     opening_qty: 9,
     sold_qty: 1,
     reorder_level: 2,
@@ -259,8 +259,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'Corsair Vengeance LPX 32GB (2x16GB) DDR4 RAM Kit',
     categoryName: 'Memory',
     unit: 'pcs',
-    cost_price: '52.00',
-    selling_price: '69.99',
+    cost_price: '1350000',
+    selling_price: '1790000',
     opening_qty: 26,
     sold_qty: 1,
     reorder_level: 8,
@@ -272,8 +272,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'Western Digital Black SN850X 1TB NVMe SSD',
     categoryName: 'Storage',
     unit: 'pcs',
-    cost_price: '72.00',
-    selling_price: '99.99',
+    cost_price: '1850000',
+    selling_price: '2490000',
     opening_qty: 21,
     sold_qty: 1,
     reorder_level: 5,
@@ -285,8 +285,8 @@ const AUTHENTIC_PRODUCTS = [
     name: 'Kingston NV2 500GB PCIe 4.0 NVMe SSD',
     categoryName: 'Storage',
     unit: 'pcs',
-    cost_price: '32.00',
-    selling_price: '44.99',
+    cost_price: '820000',
+    selling_price: '1150000',
     opening_qty: 31,
     sold_qty: 1,
     reorder_level: 8,
@@ -449,7 +449,7 @@ async function safelyRemoveDummyData(trx) {
   // --------------------------------------------------------------------------
   // Step 9: Delete sale_item_serials linked to dummy products or dummy serials
   // --------------------------------------------------------------------------
-  await trx('sale_item_serials')
+  const serialsMatchingDummy = await trx('sale_item_serials')
     .where(function () {
       if (dummySerialIds.length > 0) {
         this.whereIn('id', dummySerialIds);
@@ -460,7 +460,18 @@ async function safelyRemoveDummyData(trx) {
       this.orWhere('serial_no', 'like', 'SN_%');
       this.orWhere('serial_no', 'like', '%179%');
     })
-    .delete();
+    .select('id');
+
+  const serialIdsMatchingDummy = serialsMatchingDummy.map((row) => row.id);
+  if (serialIdsMatchingDummy.length > 0) {
+    await trx('sale_return_item_serials')
+      .whereIn('sale_item_serial_id', serialIdsMatchingDummy)
+      .delete();
+
+    await trx('sale_item_serials')
+      .whereIn('id', serialIdsMatchingDummy)
+      .delete();
+  }
 
   // --------------------------------------------------------------------------
   // Step 10: Identify and delete sale items linked to dummy products or dummy sales
@@ -509,6 +520,39 @@ async function safelyRemoveDummyData(trx) {
       }
 
       await trx('warranties').whereIn('id', warrantyIdsLinked).delete();
+    }
+
+    const linkedReturnItems = await trx('sale_return_items')
+      .whereIn('sale_item_id', saleItemIdsToDelete)
+      .select('id', 'sale_return_id');
+    const linkedReturnItemIds = linkedReturnItems.map((item) => item.id);
+    const affectedReturnIds = Array.from(new Set(linkedReturnItems.map((item) => item.sale_return_id)));
+
+    if (linkedReturnItemIds.length > 0) {
+      await trx('sale_return_item_serials')
+        .whereIn('sale_return_item_id', linkedReturnItemIds)
+        .delete();
+      await trx('sale_return_items')
+        .whereIn('id', linkedReturnItemIds)
+        .delete();
+    }
+
+    if (affectedReturnIds.length > 0) {
+      const remainingReturnItems = await trx('sale_return_items')
+        .whereIn('sale_return_id', affectedReturnIds)
+        .select('sale_return_id');
+      const returnsWithItems = new Set(remainingReturnItems.map((r) => r.sale_return_id));
+      const emptyReturnIds = affectedReturnIds.filter((id) => !returnsWithItems.has(id));
+
+      if (emptyReturnIds.length > 0) {
+        await trx('audit_logs')
+          .where('entity_type', 'sale_return')
+          .whereIn('entity_id', emptyReturnIds)
+          .delete();
+        await trx('sale_returns')
+          .whereIn('id', emptyReturnIds)
+          .delete();
+      }
     }
 
     await trx('sale_item_serials')
@@ -982,6 +1026,9 @@ export async function seed(knex) {
     await trx('claim_status_history').delete();
     await trx('warranty_claims').delete();
     await trx('warranties').delete();
+    await trx('sale_return_item_serials').delete();
+    await trx('sale_return_items').delete();
+    await trx('sale_returns').delete();
     await trx('sale_item_serials').delete();
     await trx('sale_items').delete();
     await trx('sales').delete();

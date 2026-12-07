@@ -35,6 +35,7 @@ export function useSalesReportPage() {
   const availableUsers = ref([]);
   const reportGroups = ref([]);
   const voidedSales = ref([]);
+  const returnEntries = ref([]);
   const isBusy = ref(false);
   const errorMessage = ref('');
   const storeTimeZone = ref('Asia/Ho_Chi_Minh');
@@ -164,10 +165,12 @@ export function useSalesReportPage() {
       const response = await apiRequest(requestEndpoint);
       reportGroups.value = Array.isArray(response?.groups) ? response.groups : [];
       voidedSales.value = Array.isArray(response?.voided) ? response.voided : [];
+      returnEntries.value = Array.isArray(response?.returns) ? response.returns : [];
     } catch (requestError) {
       errorMessage.value = requestError.message || 'Failed to retrieve sales report data.';
       reportGroups.value = [];
       voidedSales.value = [];
+      returnEntries.value = [];
     } finally {
       isBusy.value = false;
     }
@@ -199,6 +202,7 @@ export function useSalesReportPage() {
     availableUsers,
     reportGroups,
     voidedSales,
+    returnEntries,
     isBusy,
     errorMessage,
     storeTimeZone,

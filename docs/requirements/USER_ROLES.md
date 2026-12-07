@@ -27,7 +27,8 @@ The permissions are enforced by the API middleware (`requireRole('admin')` or au
 | **Product & Category Management** | | | |
 | Create, update, deactivate categories | Yes | No | `requireRole('admin')` (`/categories`) |
 | Create, update, deactivate products | Yes | No | `requireRole('admin')` (`/products`) |
-| View active products and categories | Yes | Yes | Authenticated |
+| Upload, replace, or remove product images | Yes | No | `requireRole('admin')` (`/products/:id/image`) |
+| View active products, product images, and categories | Yes | Yes | Authenticated |
 | View cost price, stock value, profit margins | Yes | No | Data serializer strips cost fields for Staff |
 | **Inventory Operations** | | | |
 | Record stock-in | Yes | Yes | Authenticated (`/inventory/stock-in`) |
@@ -37,7 +38,9 @@ The permissions are enforced by the API middleware (`requireRole('admin')` or au
 | Process POS sale | Yes | Yes | Authenticated (`/sales`) |
 | Apply sale discount & select customer | Yes | Yes | Authenticated |
 | Input and validate product serial numbers | Yes | Yes | Authenticated |
-| View sales history | Yes | Yes | Authenticated (Cost and profit data omitted for Staff) |
+| View sales history & partial return records | Yes | Yes | Authenticated (Cost and profit data omitted for Staff) |
+| Process counter partial return (`restock` disposition) & record manual refund | Yes | Yes | Authenticated (`/sales/:id/returns`) |
+| Process partial return with `damaged` (non-restocked) disposition | Yes | No | Service enforces `actor.role === 'admin'` (`403 AUTH_FORBIDDEN` for Staff) |
 | Void a completed sale (requires reason) | Yes | No | `requireRole('admin')` (`/sales/:id/void`) |
 | **Customer Management** | | | |
 | Search, view, create, update customers | Yes | Yes | Authenticated (`/customers`) |
@@ -52,7 +55,7 @@ The permissions are enforced by the API middleware (`requireRole('admin')` or au
 | Warranty & Overdue Claims Report | Yes | Yes | Authenticated (`/reports/warranty`) |
 | **Audit Logs & Settings** | | | |
 | View audit log | Yes | No | `requireRole('admin')` (`/audit-logs`) |
-| View & update store currency settings | Yes | View only | `requireRole('admin')` for updates (`/settings`) |
+| View read-only store currency (`VND`) & update store profile | Yes | View only | `requireRole('admin')` for updates (`/settings`) |
 | **Suppliers & Warranty Claims** | | | |
 | Create, update, deactivate suppliers | Yes | View only | `requireRole('admin')` for write (`/suppliers`) |
 | Create manual warranty | Yes | No | `requireRole('admin')` (`/warranties`) |

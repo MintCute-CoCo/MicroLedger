@@ -7,8 +7,8 @@
 import { reactive } from 'vue';
 
 export const displaySettings = reactive({
-  currency_code: 'USD',
-  currency_decimals: 2,
+  currency_code: 'VND',
+  currency_decimals: 0,
   time_zone: 'UTC',
   store_name: 'MicroLedger Store',
   store_tagline: 'Retail POS & Inventory Solutions',
@@ -18,16 +18,14 @@ export const displaySettings = reactive({
 });
 
 /**
- * Updates global reactive display settings (currency code, precision decimals, store time zone, and profile).
+ * Updates global reactive display settings (store time zone and profile; currency is locked to VND / 0 decimals).
  *
- * @param {Object} settings - Configuration payload containing currency, time zone, and store metadata.
+ * @param {Object} settings - Configuration payload containing time zone and store metadata.
  * @returns {void}
  */
 export function applyDisplaySettings(settings = {}) {
-  displaySettings.currency_code = settings.currency_code || 'USD';
-  displaySettings.currency_decimals = Number.isInteger(settings.currency_decimals)
-    ? settings.currency_decimals
-    : 2;
+  displaySettings.currency_code = 'VND';
+  displaySettings.currency_decimals = 0;
 
   if (settings.time_zone) {
     displaySettings.time_zone = String(settings.time_zone).trim();
@@ -51,18 +49,75 @@ export function applyDisplaySettings(settings = {}) {
 }
 
 /**
- * Formats an integer cent amount into a localized currency string.
+ * Converts a decimal monetary string or number into signed integer minor units (1/100ths)
+ * using pure string digit parsing without JS floating-point multiplication.
  *
- * @param {number} cents - Monetary value represented in lowest integer denomination (cents).
+ * @param {string|number|null|undefined} amount - Monetary value (e.g. "4890000" or "4890000.00").
+ * @returns {number} Signed integer minor units.
+ */
+export function toMinorUnits(amount) {
+  if (amount === null || amount === undefined || amount === '') {
+    return 0;
+  }
+
+  const raw = String(amount).trim();
+  if (!raw) {
+    return 0;
+  }
+
+  const isNegative = raw.startsWith('-');
+  const unsigned = isNegative ? raw.slice(1) : raw;
+  const parts = unsigned.split('.');
+  const wholePart = Number.parseInt(parts[0] || '0', 10);
+  const fractionPart = (parts[1] || '').padEnd(2, '0').slice(0, 2);
+  const fractionCents = Number.parseInt(fractionPart || '0', 10);
+
+  if (Number.isNaN(wholePart) || Number.isNaN(fractionCents)) {
+    return 0;
+  }
+
+  const total = wholePart * 100 + fractionCents;
+  return isNegative ? -total : total;
+}
+
+/**
+ * Formats integer minor units (1/100ths) into a plain numeric string without JS float division.
+ *
+ * @param {number} cents - Integer minor units.
+ * @param {number} [decimals=0] - Decimal places to render (0 for VND, 2 for fixed 2-decimal API strings).
+ * @returns {string} Formatted numeric string (e.g. "4890000" or "4890000.00").
+ */
+export function fromMinorUnits(cents, decimals = 0) {
+  const safeCents = Math.trunc(Number(cents || 0));
+  const isNegative = safeCents < 0;
+  const absCents = Math.abs(safeCents);
+  const wholeUnits = Math.floor(absCents / 100);
+  const remainderCents = absCents % 100;
+  const sign = isNegative && absCents > 0 ? '-' : '';
+
+  if (decimals <= 0) {
+    return `${sign}${wholeUnits}`;
+  }
+
+  const paddedFraction = String(remainderCents).padStart(2, '0').slice(0, decimals);
+  return `${sign}${wholeUnits}.${paddedFraction}`;
+}
+
+/**
+ * Formats an integer minor-unit amount into a localized VND currency string (0 decimals).
+ *
+ * @param {number} cents - Monetary value represented in minor units (1/100ths of 1 VND).
  * @param {string|null} [currency=null] - Optional override ISO 4217 currency code.
  * @param {number|null} [overrideDecimals=null] - Optional override decimal places.
- * @returns {string} Formatted currency representation (e.g., "$1,250.00").
+ * @returns {string} Formatted currency representation (e.g., "₫4,890,000").
  */
 export function formatMoney(cents, currency = null, overrideDecimals = null) {
-  const code = currency || displaySettings.currency_code;
+  const code = currency || displaySettings.currency_code || 'VND';
   const decimals = Number.isInteger(overrideDecimals)
     ? overrideDecimals
     : displaySettings.currency_decimals;
+  const safeCents = Math.trunc(Number(cents || 0));
+  const wholeValue = Math.trunc(safeCents / 100);
 
   try {
     return new Intl.NumberFormat('en-US', {
@@ -70,9 +125,9 @@ export function formatMoney(cents, currency = null, overrideDecimals = null) {
       currency: code,
       minimumFractionDigits: decimals,
       maximumFractionDigits: decimals,
-    }).format(Number(cents || 0) / 100);
+    }).format(wholeValue);
   } catch {
-    return `${code} ${(Number(cents || 0) / 100).toFixed(decimals)}`;
+    return `${code} ${fromMinorUnits(safeCents, decimals)}`;
   }
 }
 

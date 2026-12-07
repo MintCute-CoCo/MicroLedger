@@ -2,25 +2,12 @@ import { z } from 'zod';
 
 /**
  * Validation schema for updating system-wide store settings.
- * Supports updating currency code, decimal precision, IANA store time zone,
- * and customizable store profile / receipt branding details.
+ * Supports updating customizable store profile / receipt branding details.
+ * Currency (`VND`, 0 decimals) and timezone (`TZ`) are read-only system constants.
  * Enforces that at least one setting property is provided in the request body.
  */
 export const settingsSchema = z
   .object({
-    currency_code: z
-      .string()
-      .trim()
-      .regex(/^[A-Z]{3}$/, 'Currency code must be a 3-letter ISO code (e.g. USD, EUR, VND).')
-      .optional(),
-    currency_decimals: z
-      .number({
-        invalid_type_error: 'Currency decimals must be a number.',
-      })
-      .int('Currency decimals must be an integer.')
-      .min(0, 'Currency decimals cannot be negative.')
-      .max(2, 'Currency decimals cannot exceed 2.')
-      .optional(),
     store_name: z
       .string()
       .trim()

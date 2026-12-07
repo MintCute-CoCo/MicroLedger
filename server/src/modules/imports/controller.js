@@ -26,6 +26,26 @@ function csvText(value) {
 }
 
 /**
+ * Formats an array of table rows into an RFC 4180 CRLF-delimited CSV string.
+ *
+ * @param {Array<Array<any>>} rows - Matrix of CSV row cells.
+ * @returns {string} Formatted CSV text body.
+ */
+function formatCsvBody(rows) {
+  const formattedLines = [];
+
+  for (const row of rows) {
+    const escapedCells = [];
+    for (const cell of row) {
+      escapedCells.push(csvText(cell));
+    }
+    formattedLines.push(escapedCells.join(','));
+  }
+
+  return formattedLines.join('\r\n');
+}
+
+/**
  * Handles uploading an import spreadsheet/CSV and generating a classified preview.
  *
  * @param {import('express').Request} req - Express request with uploaded file and optional mapping.
@@ -167,9 +187,7 @@ export async function errorsController(req, res) {
   }
 
   const allLines = [headerLine, ...dataLines];
-  const csvBody = allLines
-    .map((line) => line.map(csvText).join(','))
-    .join('\r\n');
+  const csvBody = formatCsvBody(allLines);
 
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="import-${importId}-errors.csv"`);
@@ -191,8 +209,8 @@ export async function templateController(req, res) {
     'SKU-001',
     'Example product',
     'Hardware',
-    '12.50',
-    '6.00',
+    '350000',
+    '220000',
     'pcs',
     '5',
     '0',
@@ -204,9 +222,7 @@ export async function templateController(req, res) {
 
   // Handle CSV template generation
   if (format === 'csv') {
-    const csvContent = [columns, exampleRow]
-      .map((row) => row.map(csvText).join(','))
-      .join('\r\n');
+    const csvContent = formatCsvBody([columns, exampleRow]);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="microledger-import-template.csv"');

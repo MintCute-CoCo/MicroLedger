@@ -15,6 +15,7 @@ import 'dotenv/config';
 import knex from 'knex';
 import config from '../../knexfile.js';
 import { hashPassword } from '../utils/passwords.js';
+import { provisionAppUserRole } from './app-role-privileges.js';
 import pg from 'pg';
 import { assertDestructiveOperationAllowed } from './target-guard.js';
 
@@ -50,25 +51,8 @@ async function reset() {
       if (!password) {
         throw new Error('APP_DB_ROLE_PASSWORD is required for production role configuration');
       }
-      // Escapes string literal for safe SQL formatting
-      const quoteLiteral = (v) => `'${v.replaceAll("'", "''")}'`;
-      // Escapes identifier name for safe SQL formatting
-      const quoteIdentifier = (v) => `"${v.replaceAll('"', '""')}"`;
       const databaseName = decodeURIComponent(new URL(process.env.DATABASE_URL).pathname.slice(1));
-
-      const role = await client.query("SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'app_user'");
-      await client.query(`${role.rowCount ? 'ALTER' : 'CREATE'} ROLE app_user LOGIN PASSWORD ${quoteLiteral(password)}`);
-      await client.query('ALTER ROLE app_user WITH NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT');
-      await client.query(`GRANT CONNECT ON DATABASE ${quoteIdentifier(databaseName)} TO app_user`);
-      await client.query('GRANT USAGE ON SCHEMA public TO app_user');
-      await client.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user');
-      await client.query('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user');
-      await client.query('REVOKE UPDATE, DELETE ON audit_logs, inventory_transactions, sale_items FROM app_user');
-      await client.query('REVOKE DELETE ON sales FROM app_user');
-      await client.query('REVOKE UPDATE ON sales FROM app_user');
-      await client.query('GRANT UPDATE (status, voided_by, voided_at, void_reason) ON sales TO app_user');
-      await client.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user');
-      await client.query('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_user');
+      await provisionAppUserRole(client, databaseName, password);
     } finally {
       await client.end();
     }

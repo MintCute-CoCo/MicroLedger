@@ -1,5 +1,7 @@
 import {
   calculateStoreDateBoundaries,
+  fetch7DayReturnedProducts,
+  fetch7DayReturnsTrend,
   fetch7DaySalesTrend,
   fetchActiveCategoriesCount,
   fetchClaimsBySupplier,
@@ -8,7 +10,10 @@ import {
   fetchInventoryReportMovements,
   fetchOverdueClaims,
   fetchSalesReportGroups,
+  fetchSalesReportReturnGroups,
+  fetchSalesReportReturns,
   fetchStoreDateToday,
+  fetchTodayReturnsTotals,
   fetchTodaySalesTotals,
   fetchTopSellingProducts,
   fetchTotalStockValue,
@@ -18,9 +23,46 @@ import {
 } from './repository.js';
 
 /**
+ * Converts a fixed decimal monetary string into signed integer minor units (cents) without JS floats.
+ *
+ * @param {string|number|null} amount - Decimal monetary value.
+ * @returns {number} Integer minor units.
+ */
+function toMinorUnitsSigned(amount) {
+  const raw = String(amount ?? '0').trim();
+  if (!raw) {
+    return 0;
+  }
+
+  const isNegative = raw.startsWith('-');
+  const unsigned = isNegative ? raw.slice(1) : raw;
+  const parts = unsigned.split('.');
+  const wholeDigits = parts[0] || '0';
+  const fracDigits = (parts[1] || '').padEnd(2, '0').slice(0, 2);
+
+  const minor = Number(wholeDigits) * 100 + Number(fracDigits);
+  return isNegative ? -minor : minor;
+}
+
+/**
+ * Formats signed integer minor units (cents) into a 2-decimal monetary string without JS floats.
+ *
+ * @param {number} amountMinor - Integer minor units.
+ * @returns {string} Formatted decimal string (e.g. "125.50" or "-25.00").
+ */
+function fromMinorUnitsSigned(amountMinor) {
+  const isNegative = amountMinor < 0;
+  const absMinor = Math.abs(Math.trunc(amountMinor));
+  const units = Math.floor(absMinor / 100);
+  const cents = absMinor % 100;
+  const formatted = `${units}.${String(cents).padStart(2, '0')}`;
+  return isNegative && absMinor > 0 ? `-${formatted}` : formatted;
+}
+
+/**
  * Compiles high-level business intelligence metrics for the main system dashboard.
  * Evaluates today's sales and trailing 7-day sales trend relative to the store's configured
- * time zone with explicit start and end boundary timestamps.
+ * time zone, subtracting refunds attributed to `returned_at`.
  *
  * @param {Object} user - The authenticated user requesting the dashboard.
  * @returns {Promise<Object>} Formatted dashboard metrics payload.
@@ -34,16 +76,42 @@ export async function dashboard(user) {
   const boundaries = calculateStoreDateBoundaries(timeZone);
   const todayDateString = boundaries.todayDateString;
 
-  // Step 3: Query today's sales totals within explicit timezone boundaries
-  const totalsRecord = await fetchTodaySalesTotals(timeZone, boundaries);
-  const todayTotal = totalsRecord?.total ?? '0.00';
+  // Step 3: Query today's sales and refunds within explicit timezone boundaries
+  const [totalsRecord, todayReturnsRecord] = await Promise.all([
+    fetchTodaySalesTotals(timeZone, boundaries),
+    fetchTodayReturnsTotals(timeZone, boundaries),
+  ]);
+
+  const grossTodayMinor = toMinorUnitsSigned(totalsRecord?.total ?? '0.00');
+  const refundTodayMinor = toMinorUnitsSigned(todayReturnsRecord?.total ?? '0.00');
+  const todayTotal = fromMinorUnitsSigned(grossTodayMinor - refundTodayMinor);
   const todayCount = Number(totalsRecord?.count ?? 0);
 
-  // Step 4: Query sales records grouped by date for the 7-day trailing window
-  const dailyRows = await fetch7DaySalesTrend(timeZone, boundaries);
+  // Step 4: Query sales and return totals grouped by date for the 7-day trailing window
+  const [dailyRows, dailyReturnRows] = await Promise.all([
+    fetch7DaySalesTrend(timeZone, boundaries),
+    fetch7DayReturnsTrend(timeZone, boundaries),
+  ]);
+
   const byDayMap = new Map();
   for (const row of dailyRows) {
-    byDayMap.set(row.day, row);
+    byDayMap.set(row.day, {
+      day: row.day,
+      grossMinor: toMinorUnitsSigned(row.total),
+      refundMinor: 0,
+      count: Number(row.count ?? 0),
+    });
+  }
+
+  for (const returnRow of dailyReturnRows) {
+    const existing = byDayMap.get(returnRow.day) || {
+      day: returnRow.day,
+      grossMinor: 0,
+      refundMinor: 0,
+      count: 0,
+    };
+    existing.refundMinor += toMinorUnitsSigned(returnRow.total);
+    byDayMap.set(returnRow.day, existing);
   }
 
   // Step 5: Construct continuous 7-day chronological sequence ending on today
@@ -61,7 +129,11 @@ export async function dashboard(user) {
     const existingDayData = byDayMap.get(dateKey);
 
     if (existingDayData) {
-      sevenDays.push(existingDayData);
+      sevenDays.push({
+        day: existingDayData.day,
+        total: fromMinorUnitsSigned(existingDayData.grossMinor - existingDayData.refundMinor),
+        count: existingDayData.count,
+      });
     } else {
       sevenDays.push({
         day: dateKey,
@@ -71,14 +143,48 @@ export async function dashboard(user) {
     }
   }
 
-  // Step 6: Retrieve top-selling products over the 7-day window
-  const topProductsRaw = await fetchTopSellingProducts(timeZone, boundaries, 5);
-  const topProducts = topProductsRaw.map((row) => ({
-    productId: String(row.productId),
-    name: row.name,
-    quantity: Number(row.quantity),
-    revenue: row.revenue,
-  }));
+  // Step 6: Retrieve top-selling products over the 7-day window net of returned units/refunds
+  const [topProductsRaw, returnedProductsRaw] = await Promise.all([
+    fetchTopSellingProducts(timeZone, boundaries, 5),
+    fetch7DayReturnedProducts(timeZone, boundaries),
+  ]);
+
+  const returnedByProductId = new Map();
+  for (const ret of returnedProductsRaw) {
+    returnedByProductId.set(String(ret.productId), {
+      quantity: Number(ret.quantity ?? 0),
+      refundMinor: toMinorUnitsSigned(ret.refundTotal ?? '0.00'),
+    });
+  }
+
+  const netProducts = [];
+  for (const row of topProductsRaw) {
+    const key = String(row.productId);
+    const returned = returnedByProductId.get(key) || { quantity: 0, refundMinor: 0 };
+    const netQty = Number(row.quantity ?? 0) - returned.quantity;
+    if (netQty <= 0) {
+      continue;
+    }
+    const netRevenueMinor = Math.max(
+      0,
+      toMinorUnitsSigned(row.revenue ?? '0.00') - returned.refundMinor
+    );
+    netProducts.push({
+      productId: key,
+      name: row.name,
+      quantity: netQty,
+      revenue: fromMinorUnitsSigned(netRevenueMinor),
+    });
+  }
+
+  netProducts.sort((a, b) => {
+    if (b.quantity !== a.quantity) {
+      return b.quantity - a.quantity;
+    }
+    return toMinorUnitsSigned(b.revenue) - toMinorUnitsSigned(a.revenue);
+  });
+
+  const topProducts = netProducts.slice(0, 5);
 
   // Fetch inventory counts and active categories
   const stockCounts = await fetchInventoryCounts();
@@ -122,38 +228,68 @@ export async function dashboard(user) {
 
 /**
  * Generates an analytical sales report aggregated by day, product, category, user, or payment method,
- * alongside a listing of voided sales within the specified filter parameters.
+ * attributing refunds to `returned_at`, alongside voided sales and returns listings.
  *
  * @param {Object} filters - Validated filter parameters from salesReportSchema.
- * @returns {Promise<Object>} Aggregated grouping rows and voided sales entries.
+ * @returns {Promise<Object>} Aggregated grouping rows, return entries, and voided sales entries.
  */
 export async function salesReport(filters) {
   const timeZone = await findStoreTimeZone();
 
-  // Fetch sales groups according to selected aggregation dimension
-  const { selectedKey, groups } = await fetchSalesReportGroups(filters, timeZone);
+  const [salesResult, returnsResult, voided, returnsList] = await Promise.all([
+    fetchSalesReportGroups(filters, timeZone),
+    fetchSalesReportReturnGroups(filters, timeZone),
+    fetchVoidedSales(filters, timeZone),
+    fetchSalesReportReturns(filters, timeZone),
+  ]);
 
-  const formattedGroups = groups.map((row) => {
-    const rawSubtotal = Number(row.subtotal ?? 0);
-    const rawDiscount = Number(row.discount ?? 0);
-    const rawTotal = Number(row.total ?? 0);
+  const { selectedKey, groups } = salesResult;
+  const mergedByKey = new Map();
 
-    return {
-      key: row[selectedKey],
-      quantity: Number(row.quantity),
-      subtotal: rawSubtotal.toFixed(2),
-      discount: rawDiscount.toFixed(2),
-      total: rawTotal.toFixed(2),
+  for (const row of groups) {
+    const groupKey = row[selectedKey];
+    mergedByKey.set(groupKey, {
+      key: groupKey,
+      quantity: Number(row.quantity ?? 0),
+      subtotalMinor: toMinorUnitsSigned(row.subtotal),
+      discountMinor: toMinorUnitsSigned(row.discount),
+      grossTotalMinor: toMinorUnitsSigned(row.total),
+      refundMinor: 0,
+    });
+  }
+
+  for (const returnRow of returnsResult.groups) {
+    const groupKey = returnRow[selectedKey];
+    const entry = mergedByKey.get(groupKey) || {
+      key: groupKey,
+      quantity: 0,
+      subtotalMinor: 0,
+      discountMinor: 0,
+      grossTotalMinor: 0,
+      refundMinor: 0,
     };
-  });
 
-  // Fetch voided sales matching the same criteria
-  const voided = await fetchVoidedSales(filters, timeZone);
+    entry.quantity -= Number(returnRow.quantity ?? 0);
+    entry.refundMinor += toMinorUnitsSigned(returnRow.refunds);
+    mergedByKey.set(groupKey, entry);
+  }
+
+  const formattedGroups = Array.from(mergedByKey.values())
+    .sort((a, b) => String(a.key).localeCompare(String(b.key)))
+    .map((entry) => ({
+      key: entry.key,
+      quantity: entry.quantity,
+      subtotal: fromMinorUnitsSigned(entry.subtotalMinor),
+      discount: fromMinorUnitsSigned(entry.discountMinor),
+      refunds: fromMinorUnitsSigned(entry.refundMinor),
+      total: fromMinorUnitsSigned(entry.grossTotalMinor - entry.refundMinor),
+    }));
 
   return {
     group: filters.group,
     groups: formattedGroups,
     voided,
+    returns: returnsList,
   };
 }
 

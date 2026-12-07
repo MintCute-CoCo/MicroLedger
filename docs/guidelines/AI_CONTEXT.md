@@ -13,7 +13,7 @@ MicroLedger: a responsive web POS, inventory and warranty-tracking app for **one
 - Database: PostgreSQL 16 (managed)
 - Auth: own login; argon2id (or bcrypt cost ≥ 12); JWT access token (15 min) + rotating refresh token in httpOnly cookie (8 h)
 - Excel/CSV: ExcelJS, **server only**
-- Tests: Vitest/Jest, Supertest (real PostgreSQL test DB), Playwright
+- Tests: Node.js native test runner (`node --test`) with native `fetch` against a real PostgreSQL test DB
 - Do **not** introduce Firebase, MongoDB, Prisma, or client-side Excel parsing (PapaParse) unless the decision log is changed first.
 
 ## 3. Hard rules (never break)

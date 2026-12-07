@@ -8,6 +8,7 @@ export const EXPORT_DATA_OPTIONS = [
   { title: 'Products', value: 'products' },
   { title: 'Inventory', value: 'inventory' },
   { title: 'Sales', value: 'sales' },
+  { title: 'Returns', value: 'returns' },
   { title: 'Sales report', value: 'sales_report' },
   { title: 'Inventory report', value: 'inventory_report' },
   { title: 'Warranty report', value: 'warranty_report' },

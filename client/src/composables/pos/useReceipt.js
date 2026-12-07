@@ -1,4 +1,5 @@
 import { computed } from 'vue';
+import { toMinorUnits } from '../../utils/format.js';
 
 /**
  * Normalizes an amount into integer cents for formatMoney(cents).
@@ -21,20 +22,14 @@ function parseToCents(val, isAlreadyCents = false) {
 
   // 2. Numeric input
   if (typeof val === 'number') {
-    // Float with decimal places (e.g. 69.99) -> convert to cents
-    if (!Number.isInteger(val)) {
-      return Math.round(val * 100);
+    if (Number.isInteger(val)) {
+      return val;
     }
-    // Integer number in client state
-    return val;
+    return toMinorUnits(String(val));
   }
 
   // 3. String inputs from PostgreSQL NUMERIC(12,2)
-  const num = Number(val);
-  if (Number.isNaN(num)) {
-    return 0;
-  }
-  return Math.round(num * 100);
+  return toMinorUnits(val);
 }
 
 /**
@@ -61,6 +56,8 @@ export function useReceipt(saleRef) {
     const totalCents = parseToCents(raw.total, isGlobalCents);
     const subtotalCents = parseToCents(raw.subtotal ?? raw.total, isGlobalCents);
     const discountCents = parseToCents(raw.discountAmount, isGlobalCents);
+    const returnedTotalCents = parseToCents(raw.returnedTotal ?? 0, isGlobalCents);
+    const netTotalCents = Math.max(0, totalCents - returnedTotalCents);
 
     const items = (raw.items || []).map((item, idx) => {
       const isItemCents = isGlobalCents || Boolean(item._isCents);
@@ -99,6 +96,8 @@ export function useReceipt(saleRef) {
       totalCents,
       subtotalCents,
       discountCents,
+      returnedTotalCents,
+      netTotalCents,
       items,
       footer: raw.receiptFooter || raw.footer || null,
     };

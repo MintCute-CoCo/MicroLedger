@@ -83,6 +83,7 @@ jobs:
         env:
           PORT: 3000
           NODE_ENV: test
+          IMAGE_STORAGE_DRIVER: memory
           DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/microledger
           APP_DATABASE_URL: postgresql://app_user:app_secret@localhost:5432/microledger
           CORS_ORIGIN: http://localhost:5173

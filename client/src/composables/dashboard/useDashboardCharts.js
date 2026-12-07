@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import { formatMoney } from '../../utils/format.js';
+import { formatMoney, toMinorUnits } from '../../utils/format.js';
 
 /**
  * Composable calculating normalized bar heights, maximum turnover,
@@ -20,10 +20,7 @@ export function useDashboardCharts({ report }) {
       return 0;
     }
 
-    const totalsInCents = dayRecords.map((day) => {
-      const numericTotal = Number(day.total || 0);
-      return Math.round(numericTotal * 100);
-    });
+    const totalsInCents = dayRecords.map((day) => toMinorUnits(day.total));
 
     const highestDayTurnover = Math.max(0, ...totalsInCents);
     return highestDayTurnover;
@@ -48,7 +45,7 @@ export function useDashboardCharts({ report }) {
         weekday: 'short',
       }).format(dateObject);
 
-      const dayTotalCents = Number(day.total || 0) * 100;
+      const dayTotalCents = toMinorUnits(day.total);
 
       let percentageHeight = 0;
       if (baselineCents > 0) {

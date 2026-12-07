@@ -15,6 +15,7 @@ export const PRIMARY_ROUTES = [
   { name: 'products', title: 'Products', icon: 'mdi-package-variant-closed' },
   { name: 'inventory', title: 'Inventory', icon: 'mdi-archive-outline' },
   { name: 'sales', title: 'Sales', icon: 'mdi-receipt-text-outline' },
+  { name: 'returns', title: 'Returns & refunds', icon: 'mdi-keyboard-return' },
   { name: 'customers', title: 'Customers', icon: 'mdi-account-group-outline' },
   { name: 'suppliers', title: 'Suppliers', icon: 'mdi-truck-outline' },
   { name: 'warranties', title: 'Warranties', icon: 'mdi-shield-check-outline' },

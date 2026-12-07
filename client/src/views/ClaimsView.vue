@@ -45,6 +45,7 @@ const {
   statuses,
   headers,
   onTableOptions,
+  updateFilters,
   availableTransitions,
   create,
   openCreateClaim,
@@ -116,6 +117,7 @@ const {
       :headers="headers"
       :available-transitions="availableTransitions"
       @options="onTableOptions"
+      @update:filters="updateFilters"
       @show-detail="showDetail"
       @start-transition="startTransition"
     />

@@ -26,6 +26,7 @@ const {
   availableUsers,
   reportGroups,
   voidedSales,
+  returnEntries,
   isBusy,
   errorMessage,
   applyQuickPreset,
@@ -77,6 +78,7 @@ const {
       :group="activeGroup"
       :groups="reportGroups"
       :voided="voidedSales"
+      :returns="returnEntries"
       :busy="isBusy"
     >
       <template #filters>

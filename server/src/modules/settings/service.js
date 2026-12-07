@@ -8,11 +8,17 @@ import {
 } from './repository.js';
 
 /**
+ * Fixed single domestic currency constants for the local store (BSR §4.6, SRS-SET-01).
+ */
+export const STORE_CURRENCY_CODE = 'VND';
+export const STORE_CURRENCY_DECIMALS = 0;
+
+/**
  * Default fallback configuration values for store settings.
  */
 const defaults = {
-  currency_code: 'USD',
-  currency_decimals: 2,
+  currency_code: STORE_CURRENCY_CODE,
+  currency_decimals: STORE_CURRENCY_DECIMALS,
   time_zone: 'UTC',
   store_name: 'MicroLedger Store',
   store_tagline: 'Retail POS & Inventory Solutions',
@@ -68,7 +74,9 @@ export async function getSettings() {
     settingsValues[row.key] = row.value;
   }
 
-  // Application timezone is handled at infrastructure level via container TZ env var (SRS-SET-01)
+  // Fixed domestic currency & infrastructure timezone are read-only (SRS-SET-01)
+  settingsValues.currency_code = STORE_CURRENCY_CODE;
+  settingsValues.currency_decimals = STORE_CURRENCY_DECIMALS;
   settingsValues.time_zone = process.env.TZ || 'UTC';
 
   return settingsValues;
@@ -94,6 +102,8 @@ export async function updateSettings(actorId, input) {
       ...defaults,
       ...before,
       ...input,
+      currency_code: STORE_CURRENCY_CODE,
+      currency_decimals: STORE_CURRENCY_DECIMALS,
       time_zone: process.env.TZ || 'UTC',
     };
 

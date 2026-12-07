@@ -39,7 +39,7 @@ const {
         v-model="drawer"
         :permanent="!mobile"
         :temporary="mobile"
-        :width="248"
+        :width="264"
         class="app-drawer"
       >
         <div class="brand-lockup">

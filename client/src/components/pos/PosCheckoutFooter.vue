@@ -6,7 +6,7 @@
  * customer lookup/select, monetary discount field, payment method selection,
  * totals summary breakdown, and "Complete sale" transaction button.
  */
-import { formatMoney } from '../../utils/format.js';
+import { formatMoney, fromMinorUnits } from '../../utils/format.js';
 
 const props = defineProps({
   cartLength: {
@@ -145,10 +145,10 @@ function getPaymentIcon(method) {
         <div class="text-overline mb-1">Discount</div>
         <v-text-field
           :model-value="props.discountCents
-          ? (props.discountCents / 100).toFixed(props.currencyDecimals)
+          ? fromMinorUnits(props.discountCents, props.currencyDecimals)
           : ''"
           :prefix="props.currencyCode"
-          placeholder="0.00"
+          placeholder="0"
           variant="outlined"
           density="compact"
           hide-details

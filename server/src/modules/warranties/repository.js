@@ -96,6 +96,7 @@ export function buildWarrantiesQuery(trxOrDb, filters, today) {
  * @returns {Promise<Array<Object>>} List of warranty database rows.
  */
 export async function findWarranties(trxOrDb, filters, today) {
+  const db = trxOrDb || requireDatabase();
   const query = buildWarrantiesQuery(trxOrDb, filters, today);
 
   query.select(
@@ -111,7 +112,24 @@ export async function findWarranties(trxOrDb, filters, today) {
     'c.name as customer_name',
     'c.phone as customer_phone',
     's.sale_no',
-    's.status as sale_status'
+    's.status as sale_status',
+    db.raw(`
+      CASE
+        WHEN w.sale_item_id IS NULL THEN false
+        WHEN w.serial_no IS NOT NULL THEN EXISTS (
+          SELECT 1
+          FROM sale_return_item_serials sris
+          JOIN sale_item_serials sis ON sis.id = sris.sale_item_serial_id
+          WHERE sis.sale_item_id = w.sale_item_id
+            AND LOWER(sis.serial_no) = LOWER(w.serial_no)
+        )
+        ELSE COALESCE((
+          SELECT SUM(sri.quantity)
+          FROM sale_return_items sri
+          WHERE sri.sale_item_id = w.sale_item_id
+        ), 0) >= COALESCE(si.quantity, 0)
+      END as is_returned
+    `)
   );
 
   query.orderBy('w.start_date', 'desc');

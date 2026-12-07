@@ -42,14 +42,14 @@ const props = defineProps({
         </div>
       </div>
       <strong class="text-h6">
-        {{ formatMoney(props.toCents(props.totals.total)) }}
+        {{ formatMoney(props.totals.totalCents) }}
       </strong>
     </v-card-title>
 
     <v-row class="pa-4">
       <v-col cols="12" sm="6" lg="3">
         <v-card variant="tonal" color="primary" class="pa-3 h-100">
-          <div class="text-caption">Units sold</div>
+          <div class="text-caption">Units net</div>
           <strong class="text-body-2">{{ props.totals.quantity.toLocaleString() }}</strong>
         </v-card>
       </v-col>
@@ -57,15 +57,15 @@ const props = defineProps({
         <v-card variant="tonal" color="deep-purple" class="pa-3 h-100">
           <div class="text-caption">Subtotal</div>
           <strong class="text-body-2">
-            {{ formatMoney(props.toCents(props.totals.subtotal)) }}
+            {{ formatMoney(props.totals.subtotalCents) }}
           </strong>
         </v-card>
       </v-col>
       <v-col cols="12" sm="6" lg="3">
-        <v-card variant="tonal" color="error" class="pa-3 h-100">
-          <div class="text-caption">Discounts</div>
+        <v-card variant="tonal" color="warning" class="pa-3 h-100">
+          <div class="text-caption">Discounts & refunds</div>
           <strong class="text-body-2">
-            {{ formatMoney(props.toCents(props.totals.discount)) }}
+            {{ formatMoney(props.totals.discountCents + props.totals.refundCents) }}
           </strong>
         </v-card>
       </v-col>
@@ -73,7 +73,7 @@ const props = defineProps({
         <v-card variant="tonal" color="success" class="pa-3 h-100">
           <div class="text-caption">Net sales</div>
           <strong class="text-body-2">
-            {{ formatMoney(props.toCents(props.totals.total)) }}
+            {{ formatMoney(props.totals.totalCents) }}
           </strong>
         </v-card>
       </v-col>
@@ -94,10 +94,13 @@ const props = defineProps({
       <template #item.discount="{ item }">
         {{ formatMoney(props.toCents(item.discount)) }}
       </template>
+      <template #item.refunds="{ item }">
+        {{ formatMoney(props.toCents(item.refunds)) }}
+      </template>
     </ResponsiveTable>
 
     <v-card-text v-if="props.data.voided?.length">
-      <h3 class="text-subtitle-1 font-weight-bold">Voided sales</h3>
+      <h3 class="text-h6 font-weight-bold">Voided sales</h3>
       <ResponsiveTable
         :headers="props.voidedHeaders"
         :items="props.data.voided"

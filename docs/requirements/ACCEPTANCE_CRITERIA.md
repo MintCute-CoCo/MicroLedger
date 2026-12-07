@@ -64,7 +64,7 @@ Test data baseline: authentic hardware item "Intel Core i5-14400F" (SKU "CPU-INT
 - **AC-030** Given sales today, then the dashboard displays a static operational snapshot of today’s total and count (voided excluded), trailing 7-day sales breakdown, and top 5 products. Stock value shows for Admin only. Dynamic date-range filtering is relegated to the Sales Report module.
 - **AC-031** Given known test data, when an Admin opens the dedicated Sales Report (`/reports/sales`) and specifies a date range (From Date / To Date) and grouping dimension, then analytical sales totals match calculated figures, and exported figures equal screen figures.
 - **AC-032** Given any audited action in BR-12, then an audit entry exists with user and UTC timestamp, and the API database role cannot update or delete audit rows.
-- **AC-033** Given the application timezone configured at the infrastructure level via the Node.js container's `TZ` environment variable (e.g. `TZ=Asia/Ho_Chi_Minh`), then "today" boundaries, sales report date ranges, and overdue warranty checks evaluate according to that store time zone.
+- **AC-033** Given the store's fixed domestic currency (`VND`, 0 decimals) and infrastructure `TZ` environment variable (e.g. `TZ=Asia/Ho_Chi_Minh`), then `GET /api/v1/settings` reports `VND` / `0` and the store timezone read-only, `PATCH /api/v1/settings` rejects `currency_code`, `currency_decimals`, or `time_zone` changes with 422, fractional VND amounts are rejected, and all dates/reports evaluate in `TZ`.
 
 ## H — Warranty and related (Phase 2)
 
@@ -79,10 +79,24 @@ Test data baseline: authentic hardware item "Intel Core i5-14400F" (SKU "CPU-INT
 - **AC-042** Given combined filters on products, sales or claims, then results satisfy all filters and an Admin export applies the same filters.
 - **AC-043** Given an Admin, when they create a manual warranty (product, customer, purchase date), then it has source manual and can be claimed. A warranty from a voided sale cannot be claimed.
 
+## I — Product images & Partial returns (Phase 2.5 Scope Extension)
+
+- **AC-044** Given an Admin, when they upload a valid JPEG/PNG/WebP product image (up to 2 MB and 4096 × 4096 px), then the server verifies magic bytes, strips metadata, re-encodes to WebP in persistent storage (`PRODUCT_IMAGES_DIR` or CI `memory` adapter), stores `image_key`, writes an audit entry, and displays the image in Products and POS. A Staff upload attempt returns 403 AUTH_FORBIDDEN.
+- **AC-045** Given a disguised file (such as SVG/HTML renamed to `.jpg`), unsupported MIME type, file over 2 MB, or oversized pixel dimensions, when uploaded to the product image endpoint, then it is rejected (415 / 413 / 422) without mutating product metadata or stored files.
+- **AC-046** Given a product with an existing image, when an Admin replaces it, the new image renders and the prior stored object is cleaned up; when deleted, `image_key` clears and the neutral `@mdi/font` icon fallback renders.
+- **AC-047** Given a missing or unreachable product image asset, when users browse Products or POS, then the UI falls back to the neutral icon cleanly without breaking layout or blocking POS checkout.
+- **AC-048** Given a completed sale (with or without a fixed sale-level discount), when Admin or Staff processes a partial return with `restock` disposition and offline refund confirmation, then immutable `sale_returns` (`R-000001`) and `sale_return_items` rows are created, `products.stock_qty` increases with a `return_restock` ledger row (`AC-015a` invariant preserved), original `sales` and `sale_items` rows remain unchanged, prorated refund totals across multiple returns reconcile exactly to `sales.total`, and Dashboard/Sales Report/Customer spend reflect the refund attributed to `returned_at`.
+- **AC-049** Given a completed sale, when an Admin records a partial return with `damaged` disposition, then `sale_return_items` records the damaged units and refund without incrementing `products.stock_qty`, preserving `AC-015a`; when a Staff user submits `damaged` disposition, the API rejects with 403 AUTH_FORBIDDEN.
+- **AC-050** Given a voided sale, a return exceeding remaining returnable quantity, or an attempt to void a sale that already has partial returns, the API rejects with 409 (`SALE_ALREADY_VOIDED`, `RETURN_QUANTITY_EXCEEDED`, `SALE_HAS_RETURNS`). Returning an item or serial with a non-Cancelled warranty claim fails with `SALE_ITEM_HAS_CLAIMS`.
+- **AC-051** Given two concurrent partial return requests for the last returnable unit, exactly one succeeds (201) and the second fails with 409 `RETURN_QUANTITY_EXCEEDED`; replaying the same `Idempotency-Key` returns the original return (200) without duplicate stock/refund entries.
+- **AC-052** Given a serial-tracked sale item, returning a subset of serials requires valid matching serial numbers: `restock` releases only those serials (`released_at`) for resale while preserving warranties on unreturned serials; `damaged` prevents re-selling or claiming the returned serials and prevents returning the same serial twice.
+- **AC-053** Given a mid-transaction failure during a partial return, nothing is persisted (`sale_returns`, `inventory_transactions`, `stock_qty`, `audit_logs`); `app_user` cannot UPDATE or DELETE `sale_returns`, `sale_return_items`, or `sale_return_item_serials`.
+
 ## Phase gates
 
 | Gate | Pass condition |
 |---|---|
 | Phase 1 exit | AC-001 to AC-033 pass, including AC-017a and AC-020a |
 | Phase 2 exit | AC-034 to AC-043 pass |
+| Phase 2.5 exit | AC-044 to AC-053 pass (Scope extension: Product images & Partial returns) |
 | UAT | 100% Must and at least 90% Should criteria pass; no open critical/high defects; SUS 68 or higher |

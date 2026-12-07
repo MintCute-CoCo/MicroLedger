@@ -71,7 +71,8 @@ export async function listWarranties(filters) {
     const expiryDateStr = toDateString(row.expiry_date);
     const isValid = expiryDateStr >= today;
     const validityStatus = isValid ? 'Active' : 'Expired';
-    const isUsable = row.sale_status !== 'voided';
+    const isReturned = Boolean(row.is_returned);
+    const isUsable = row.sale_status !== 'voided' && !isReturned;
 
     return {
       ...row,
@@ -79,6 +80,7 @@ export async function listWarranties(filters) {
       product_id: String(row.product_id),
       customer_id: row.customer_id === null ? null : String(row.customer_id),
       validity: validityStatus,
+      returned: isReturned,
       usable: isUsable,
     };
   });

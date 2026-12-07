@@ -5,7 +5,9 @@
  * Detailed receipt breakdown modal displaying customer info, line items with individual
  * serial numbers, payment breakdown, warranty coverage periods, receipt printing, and admin void controls.
  */
+import { computed } from 'vue';
 import { formatDateTime, formatMoney } from '../../utils/format.js';
+import { toReturnMoneyCents } from '../../composables/returns/useReturns.js';
 
 const props = defineProps({
   open: Boolean,
@@ -25,8 +27,27 @@ const emit = defineEmits([
   'update:voidReason',
   'void',
   'print',
+  'process-return',
+  'view-return',
   'close',
 ]);
+
+/**
+ * Checks whether any line item still has unreturned units available for a return.
+ */
+const canProcessReturn = computed(() => {
+  if (!props.sale || props.sale.status !== 'Completed') {
+    return false;
+  }
+
+  const lines = Array.isArray(props.sale.items) ? props.sale.items : [];
+  for (const line of lines) {
+    if (Number(line.remainingQty ?? line.quantity ?? 0) > 0) {
+      return true;
+    }
+  }
+  return false;
+});
 
 /**
  * Closes the dialog and informs the parent that the selected sale should clear.
@@ -88,14 +109,24 @@ function updateVoidReason(value) {
         />
       </div>
 
-      <v-chip
-        :color="props.sale.status === 'Voided' ? 'error' : 'success'"
-        variant="tonal"
-        size="small"
-        class="my-3"
-      >
-        {{ props.sale.status }}
-      </v-chip>
+      <div class="d-flex flex-wrap ga-2 my-3">
+        <v-chip
+          :color="props.sale.status === 'Voided' ? 'error' : 'success'"
+          variant="tonal"
+          size="small"
+        >
+          {{ props.sale.status }}
+        </v-chip>
+
+        <v-chip
+          v-if="props.sale.returnStatus && props.sale.returnStatus !== 'none'"
+          color="warning"
+          variant="tonal"
+          size="small"
+        >
+          {{ props.sale.returnStatus === 'fully_returned' ? 'Fully returned' : 'Partially returned' }}
+        </v-chip>
+      </div>
 
       <v-row class="py-2">
         <v-col cols="12" sm="6">
@@ -116,30 +147,85 @@ function updateVoidReason(value) {
         </v-col>
       </v-row>
 
-      <div class="d-flex align-center justify-space-between py-3">
-        <span class="text-body-2 text-medium-emphasis">Total</span>
+      <div class="d-flex align-center justify-space-between py-2">
+        <span class="text-body-2 text-medium-emphasis">Original total</span>
         <strong class="text-h6">{{ formatMoney(props.sale.total) }}</strong>
       </div>
 
       <div
+        v-if="props.sale.returnedTotal > 0"
+        class="d-flex align-center justify-space-between py-1"
+      >
+        <span class="text-body-2 text-warning">Refunded</span>
+        <strong class="text-body-2 text-warning">-{{ formatMoney(props.sale.returnedTotal) }}</strong>
+      </div>
+
+      <div
+        v-if="props.sale.returnedTotal > 0"
+        class="d-flex align-center justify-space-between pb-3 border-b"
+      >
+        <span class="text-body-2 font-weight-bold">Net retained</span>
+        <strong class="text-h6 text-primary">{{ formatMoney(props.sale.netTotal) }}</strong>
+      </div>
+
+      <div
         v-if="props.sale.items?.length"
-        class="sale-items"
+        class="sale-items mt-2"
       >
         <v-list
           density="compact"
           class="py-0"
         >
           <v-list-item
-          v-for="line in props.sale.items"
-          :key="line.id"
+            v-for="line in props.sale.items"
+            :key="line.id"
             :title="`${line.quantity} × ${line.name}`"
-            :subtitle="formatMoney(line.lineTotal)"
+            :subtitle="line.returnedQty > 0 ? `${formatMoney(line.lineTotal)} · Returned ${line.returnedQty} of ${line.quantity}` : formatMoney(line.lineTotal)"
           />
         </v-list>
       </div>
 
+      <div v-if="props.sale.returns?.length" class="mt-3 pt-3 border-t">
+        <div class="text-overline text-medium-emphasis mb-1">RECORDED RETURNS</div>
+        <v-list density="compact" class="py-0">
+          <v-list-item
+            v-for="ret in props.sale.returns"
+            :key="ret.id"
+            class="px-0"
+            @click="emit('view-return', ret)"
+          >
+            <template #title>
+              <span class="text-body-2 font-weight-bold text-primary cursor-pointer">
+                {{ ret.returnNo }}
+              </span>
+              <span class="text-caption text-medium-emphasis ml-2">
+                {{ formatDateTime(ret.returnedAt) }}
+              </span>
+            </template>
+            <template #subtitle>
+              <span class="text-caption">{{ ret.reason }}</span>
+            </template>
+            <template #append>
+              <span class="text-body-2 font-weight-bold text-warning">
+                -{{ formatMoney(toReturnMoneyCents(ret.refundAmount)) }}
+              </span>
+            </template>
+          </v-list-item>
+        </v-list>
+      </div>
+
+      <v-alert
+        v-if="props.isAdmin && props.sale.status === 'Completed' && props.sale.returnCount > 0"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-3"
+      >
+        Sales with partial returns cannot be voided cleanly; return any remaining items instead.
+      </v-alert>
+
       <div
-        v-if="props.isAdmin && props.sale.status === 'Completed'"
+        v-else-if="props.isAdmin && props.sale.status === 'Completed'"
         class="mt-3"
       >
         <v-text-field
@@ -160,12 +246,21 @@ function updateVoidReason(value) {
         </v-btn>
       </div>
 
-      
-
       <div class="d-flex flex-wrap justify-end ga-2 mt-4">
+        <v-btn
+          v-if="canProcessReturn"
+          variant="outlined"
+          color="warning"
+          rounded="lg"
+          prepend-icon="mdi-keyboard-return"
+          @click="emit('process-return')"
+        >
+          Process return
+        </v-btn>
         <v-btn
           variant="outlined"
           prepend-icon="mdi-printer"
+          rounded="lg"
           @click="emit('print')"
         >
           Print receipt

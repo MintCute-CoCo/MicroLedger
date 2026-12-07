@@ -158,9 +158,9 @@ $$\text{Aggregate SUS Score} = \frac{97.5 + 85.0 + 87.5}{3} = \mathbf{90.0} \qua
 | **Should Have Scenarios**| ≥ 90% Pass Rate | 100% Pass (8/8 test cases) | **MET** |
 | **Open Critical/High Defects** | 0 Defects | 0 Defects | **MET** |
 | **System Usability Scale (SUS)**| ≥ 68.0 Score | **90.0** Score (Grade A+) | **MET** |
-| **P95 Product Search Latency** | ≤ 1,000 ms (NFR-02) | **8.86 ms** | **MET** |
-| **P95 Sales Transaction Latency**| ≤ 2,000 ms (NFR-02)| **15.80 ms** | **MET** |
-| **Backup & Restore Drill** | ≤ 300 s (NFR-10) | **0.065 s** | **MET** |
+| **P95 Product Search Latency (Phase 1–2 Baseline)** | ≤ 1,000 ms (NFR-02) | **8.86 ms** (historical) | **MET** |
+| **P95 Sales Transaction Latency (Phase 1–2 Baseline)**| ≤ 2,000 ms (NFR-02)| **15.80 ms** (historical) | **MET** |
+| **Backup & Restore Drill (Phase 1–2 Baseline)** | ≤ 300 s (NFR-10) | **0.065 s** (historical) | **MET** |
 
-**Conclusion:** MicroLedger has satisfied all user acceptance criteria and non-functional targets defined in BRD v3.1, PRD v3.1, and SRS v1.0. All user test scenarios are signed off and approved for Final Defense delivery (M4 oral presentation); production cloud deployment remains staged.
+**Conclusion:** MicroLedger satisfied all Phase 1–2 UAT acceptance criteria and non-functional targets defined in BRD v3.1, PRD v3.1, and SRS v1.0 in its recorded UAT session (historical SUS 90.0 / 100); production cloud deployment (`T-099`) and oral committee defense (`T-128`) remain staged for Milestone M4.
 

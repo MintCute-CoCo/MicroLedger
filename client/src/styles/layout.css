@@ -5,9 +5,8 @@
   background: #ffffff !important;
 }
 
-.app-drawer,
 .app-drawer .v-navigation-drawer__content {
-  padding: 0 15px;
+  padding: 0 12px;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }

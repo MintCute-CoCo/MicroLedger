@@ -60,36 +60,3 @@ const props = defineProps({
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Print Mode Optimization (@media print per AI_CONTEXT.md §11 print exception) */
-@media print {
-  @page {
-    size: auto;
-    margin: 4mm;
-  }
-
-  :global(body *) {
-    visibility: hidden !important;
-  }
-
-  :global(#microledger-printable-receipt),
-  :global(#microledger-printable-receipt *) {
-    visibility: visible !important;
-  }
-
-  :global(#microledger-printable-receipt) {
-    position: fixed !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 80mm !important;
-    max-width: 80mm !important;
-    margin: 0 !important;
-    padding: 6mm 4mm !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    border: none !important;
-    font-size: 10pt !important;
-  }
-}
-</style>

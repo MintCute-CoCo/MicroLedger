@@ -1,7 +1,7 @@
 /* Shared headings, dialogs, summary cards, and table toolbars. */
 
-.dialog-title { padding: 23px 24px 9px; color: #28344a; font-family: 'Manrope', sans-serif; font-size: 1.125rem; font-weight: 800; }
-.dialog-copy { margin: 0 0 16px; color: #7f899b; font-size: 0.75rem; line-height: 1.5; }
+.dialog-title { padding: 23px 24px 9px; color: #162033; font-family: 'Manrope', sans-serif; font-size: 1.125rem; font-weight: 800; }
+.dialog-copy { margin: 0 0 16px; color: #5f6b7d; font-size: 0.75rem; line-height: 1.5; }
 
 /* ==========================================================================
    Universal Page Heading & Section Typography Sync
@@ -19,7 +19,7 @@
 .page-heading .eyebrow,
 .page-heading .text-overline,
 .eyebrow {
-  color: #8792a5;
+  color: #5f6b7d;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 1px;
@@ -28,14 +28,14 @@
 
 .page-heading h1 {
   margin: 4px 0 2px;
-  color: #202a3d;
+  color: #162033;
   font-family: 'Manrope', sans-serif;
   letter-spacing: -0.5px;
 }
 
 .page-heading p {
   margin: 0;
-  color: #7c889b;
+  color: #5f6b7d;
 }
 
 .page-heading .heading-actions,
@@ -77,11 +77,11 @@
   flex: 0 0 auto;
 }
 
-.icon-blue { background: #edf1ff; color: #5a70ba; }
-.icon-green { background: #e9f7f1; color: #319276; }
-.icon-amber { background: #fdf5e8; color: #c08532; }
-.icon-purple { background: #f2eefa; color: #7a5bb8; }
-.icon-rose { background: #fceeee; color: #bb7070; }
+.icon-blue { background: #e4e9f2; color: #253d90; }
+.icon-green { background: #e4e9f2; color: #1f7a4c; }
+.icon-amber { background: #e4e9f2; color: #b45309; }
+.icon-purple { background: #e4e9f2; color: #253d90; }
+.icon-rose { background: #e4e9f2; color: #b91c1c; }
 
 .summary-card > div {
   display: flex;
@@ -91,11 +91,11 @@
 }
 
 .summary-card > div span {
-  color: #929dae;
+  color: #5f6b7d;
 }
 
 .summary-card > div strong {
-  color: #364258;
+  color: #162033;
 }
 
 .table-toolbar {
@@ -104,17 +104,17 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px 18px 13px;
-  border-bottom: 1px solid #f0f2f6;
+  border-bottom: 1px solid #e4e9f2;
 }
 
 .table-toolbar h2 {
   margin: 0 0 4px;
-  color: #354157;
+  color: #162033;
 }
 
 .table-toolbar p {
   margin: 0;
-  color: #7c889b;
+  color: #5f6b7d;
 }
 
 @media (max-width: 600px) {

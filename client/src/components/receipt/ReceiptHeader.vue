@@ -52,9 +52,3 @@ const props = defineProps({
     </div>
   </div>
 </template>
-
-<style scoped>
-.letter-spacing-1 {
-  letter-spacing: 1px;
-}
-</style>

@@ -375,14 +375,3 @@ function updateMobilePage(targetPage) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.overflow-wrap-anywhere {
-  overflow-wrap: anywhere;
-}
-
-:deep(.mobile-record-value .v-btn--icon) {
-  min-width: 44px;
-  min-height: 44px;
-}
-</style>

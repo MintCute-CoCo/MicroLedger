@@ -1,4 +1,5 @@
 import { computed } from 'vue';
+import { toMinorUnits } from '../../utils/format.js';
 
 /**
  * Composable providing executive KPIs, inventory totals, and dynamic time-of-day greeting.
@@ -13,8 +14,7 @@ export function useDashboardMetrics({ report }) {
    */
   const todaySales = computed(() => {
     if (report.value && report.value.today) {
-      const numericTotal = Number(report.value.today.total || 0);
-      return Math.round(numericTotal * 100);
+      return toMinorUnits(report.value.today.total);
     }
 
     return 0;

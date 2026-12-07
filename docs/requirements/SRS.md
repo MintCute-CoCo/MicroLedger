@@ -89,7 +89,7 @@ MicroLedger is a new, self-contained system that replaces Excel-based stock and 
 
 - Money shall be stored as NUMERIC(12,2); timestamps as TIMESTAMPTZ in UTC.
 
-- The API shall not store uploaded files on the file system (temporary on free hosting).
+- Spreadsheet uploads (`.xlsx`, `.csv`) shall never be written to the API filesystem (processed in memory). Product images shall be stored in a persistent data directory (`PRODUCT_IMAGES_DIR`, mounted on persistent storage on Render/Docker hosting, with an in-memory adapter for automated CI tests) and included in backup/restore archives.
 
 - Secrets shall be supplied only through environment variables.
 
@@ -175,7 +175,7 @@ Requirements are grouped by feature area. Descriptions of multi-step processing 
 | SRS-SAL-09 | Completing a sale shall write one audit entry.                                                                                                                                                                          | Must         | BR-12                 |
 | SRS-SAL-10 | The POS screen shall check quantities and totals for fast feedback, but the server result is authoritative. On a server rejection the cart shall be kept and the reason shown.                                          | Must         | FR-009                |
 | SRS-SAL-11 | Sales history shall support search by sale number and filters for date range, user, customer, payment method and status, paginated. Staff shall see no cost data.                                                       | Must         | FR-012                |
-| SRS-SAL-12 | Sales and sale items shall be immutable. The only permitted change to a sale is a void (§3.7).                                                                                                                          | Must         | BR-12                 |
+| SRS-SAL-12 | Sales and sale items shall be immutable. The only permitted change to a sale row is a void (§3.7); partial returns are recorded separately in append-only return tables (§3.17).                                       | Must         | BR-12                 |
 
 ### 3.6 Customers
 
@@ -194,7 +194,7 @@ Requirements are grouped by feature area. Descriptions of multi-step processing 
 | SRS-VOID-02 | Voiding shall run as one transaction following §3.12.2: mark the sale voided, restore stock for every item, write void_reversal inventory transactions and an audit entry. | Must         | FR-025, NFR-08 |
 | SRS-VOID-03 | A sale already voided shall be rejected with SALE_ALREADY_VOIDED.                                                                                                          | Must         | BR-11          |
 | SRS-VOID-04 | Stock shall be restored even if the product is now inactive.                                                                                                               | Must         | FR-025         |
-| SRS-VOID-05 | A sale that has a claim not in status Cancelled shall not be voided (SALE_HAS_CLAIMS). Warranties from a voided sale shall not be usable for new claims.                   | Should       | FR-025, FR-022 |
+| SRS-VOID-05 | A sale that has a claim not in status Cancelled shall not be voided (SALE_HAS_CLAIMS). A sale that has any partial return shall not be voided (SALE_HAS_RETURNS). Warranties from a voided sale shall not be usable for new claims. | Should       | FR-025, FR-022, FR-030 |
 | SRS-VOID-06 | Dashboard, reports and exports shall exclude voided sales from totals and list them separately where relevant.                                                             | Must         | BR-11          |
 
 ### 3.8 Import
@@ -226,8 +226,8 @@ Requirements are grouped by feature area. Descriptions of multi-step processing 
 
 | **ID**     | **Requirement**                                                                                                                                                                                                                                                                        | **Priority** | **Traces to**  |
 |------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|----------------|
-| SRS-RPT-01 | The dashboard shall show a static operational snapshot: total and count of completed sales for today; daily totals for the trailing 7 days; top 5 products by quantity sold in the trailing 7 days; low-stock count (Should); and, for Admin only, stock value at cost (sum of stock_qty × cost_price over active products). Dynamic date range filtering and dimensional breakdown are exclusively relegated to the dedicated Sales Report module (SRS-RPT-02). | Must         | FR-014         |
-| SRS-RPT-02 | The sales report shall provide dedicated dynamic reporting with date range filtering (From/To dates), user, category, product and payment method filters, and grouping by day, product, category, user or payment method, showing units sold, subtotal, discount, and net revenue. Voided sales shall be listed separately and excluded from revenue totals. Profit & margin calculations and cost-price tracking in sales reports are out of scope (Could Have) for this phase. | Must         | FR-014         |
+| SRS-RPT-01 | The dashboard shall show a static operational snapshot: net total (completed sales minus refunds attributed to `returned_at` in the store time zone) and count of completed sales for today; daily net totals for the trailing 7 days; top 5 net products by quantity sold (minus returned units) in the trailing 7 days; low-stock count (Should); and, for Admin only, stock value at cost. Dynamic date range filtering and dimensional breakdown are exclusively relegated to the dedicated Sales Report module (SRS-RPT-02). | Must         | FR-014, FR-030 |
+| SRS-RPT-02 | The sales report shall provide dedicated dynamic reporting with date range filtering (From/To dates), user, category, product and payment method filters, and grouping by day, product, category, user or payment method, showing net units sold, subtotal, discount, refunds (attributed to `returned_at` in the store time zone), and net revenue. Voided sales shall be listed separately and excluded from revenue totals. Profit & margin calculations and cost-price tracking in sales reports are out of scope (Could Have) for this phase. | Must         | FR-014, FR-030 |
 | SRS-RPT-03 | The inventory report shall show current stock by product and category, stock value at cost (Admin), and movement history for a date range.                                                                                                                                             | Must         | FR-014         |
 | SRS-RPT-04 | The warranty report shall show claim counts by status, the overdue claims list and claims by supplier.                                                                                                                                                                                 | Should       | FR-014, FR-023 |
 | SRS-RPT-05 | All date boundaries (today, date ranges) shall use the store time zone configured at the infrastructure level via the Node.js container's `TZ` environment variable (e.g. `TZ=Asia/Ho_Chi_Minh` or `Asia/Bangkok`). Screen figures and exported figures shall be identical for the same filters.                                                                                                                                   | Must         | O-02           |
@@ -239,10 +239,10 @@ Requirements are grouped by feature area. Descriptions of multi-step processing 
 |------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------|-------------------|
 | SRS-AUD-01 | The system shall write an audit entry for every action listed in BR-12 with user, action code, entity type, entity id, details (JSON) and UTC timestamp.                                                                      | Must         | FR-019, BR-12     |
 | SRS-AUD-02 | An audit entry shall be written in the same transaction as the action it records, so both succeed or both fail. Exception: login lockout, which is written on its own.                                                        | Must         | FR-019, NFR-12    |
-| SRS-AUD-03 | The database role used by the API shall have only INSERT and SELECT rights on audit_logs and inventory_transactions, so the application cannot edit or delete them.                                                           | Must         | FR-019, BR-12     |
+| SRS-AUD-03 | The database role used by the API shall have only INSERT and SELECT rights on audit_logs, inventory_transactions, sale_items, sale_returns, sale_return_items, and sale_return_item_serials, so the application cannot edit or delete them. | Must         | FR-019, BR-12     |
 | SRS-AUD-04 | An Admin shall view the audit log with filters for user, action, entity and date range, paginated.                                                                                                                            | Must         | FR-019            |
 | SRS-AUD-05 | Audit details shall never contain passwords, password hashes or tokens.                                                                                                                                                       | Must         | NFR-11            |
-| SRS-SET-01 | An Admin shall view and change store settings: currency code (ISO 4217), currency decimal places (0 to 2), and store profile metadata (store name, tagline, physical address, telephone for receipt branding). Application timezone is handled at the infrastructure level via the Node.js Docker container's `TZ` environment variable (removing dynamic DB-driven timezone setting). Changes shall be audited. | Must         | BR-18, O-01, O-02 |
+| SRS-SET-01 | An Admin shall view read-only store currency (`VND`, `0` decimal places) and infrastructure timezone (`TZ`), and update store profile metadata (store name, tagline, physical address, telephone, receipt footer). Requests attempting to change `currency_code`, `currency_decimals`, or `time_zone` via `PATCH /settings` shall be rejected (422 VALIDATION_FAILED). Changes shall be audited. | Must | BR-18, O-01, O-02 |
 
 ### 3.12 Processing Sequences
 
@@ -327,6 +327,33 @@ Sorting lines by product_id in step 3 keeps lock order the same for all sales an
 | SRS-LOW-01 | A product shall be low stock when it is active and stock_qty is at or below its reorder_level. The product list, inventory list, POS result and dashboard shall indicate it, and lists shall offer a low-stock filter.                                                                                                               | Should       | FR-026, BR-19 |
 | SRS-FLT-01 | Product, sales and claim lists shall support combined filters (AND): products by category, status, stock range, price range and low stock; sales by date range, user, customer, payment method, status and amount range; claims by status, supplier, overdue and date range. An Admin export of a list shall apply the same filters. | Should       | FR-028        |
 
+
+### 3.16 Product Images (Phase 2.5 Scope Extension — Should)
+
+| **ID** | **Requirement** | **Priority** | **Traces to** |
+|---|---|---|---|
+| SRS-IMG-01 | Only an Admin shall upload, replace, or remove a product image (`POST /products/:id/image`, `DELETE /products/:id/image`). Staff requests shall return 403 AUTH_FORBIDDEN. | Should | FR-029 |
+| SRS-IMG-02 | Only JPEG, PNG, and WebP images up to 2 MB and 4096 × 4096 px shall be accepted, verified by magic bytes (SVG/HTML rejected). Server processing via `sharp` shall resize to at most 800 × 800 px WebP and strip metadata. | Should | FR-029, NFR-07 |
+| SRS-IMG-03 | Product images shall be stored in a persistent data directory (`PRODUCT_IMAGES_DIR`, backed by persistent disk in Render/Docker staging/production) or the in-memory driver in automated CI tests, and included in backup/restore archives. | Should | FR-029, NFR-10 |
+| SRS-IMG-04 | Product APIs shall return `imageUrl` (or `null`) and `imageUpdatedAt`. Missing or failed image loads shall render the retail-neutral icon fallback without degrading catalog or POS usability. | Should | FR-029, NFR-01 |
+| SRS-IMG-05 | Image upload, replacement, and deletion shall update `products.image_key`, log `product.image_updated` or `product.image_removed` in `audit_logs`, and clean up superseded stored assets post-commit. | Should | FR-029, BR-12 |
+| SRS-IMG-06 | Spreadsheet bulk imports shall preserve existing `image_key` metadata without clearing images; exports shall include `has_image` indicator text rather than binary payloads. | Should | FR-029, FR-016, FR-018 |
+
+### 3.17 Partial Returns and Refunds (Phase 2.5 Scope Extension — Should)
+
+| **ID** | **Requirement** | **Priority** | **Traces to** |
+|---|---|---|---|
+| SRS-RET-01 | Partial returns shall record immutable `sale_returns` (`R-000001` via sequence), `sale_return_items`, and `sale_return_item_serials` rows without modifying or deleting `sales` or `sale_items`. | Should | FR-030, SRS-SAL-12 |
+| SRS-RET-02 | Admin and Staff may process counter partial returns with `restock` disposition and view return history (with cost/profit redacted for Staff). Marking returned stock as `damaged` shall be restricted strictly to Admin (Staff rejected with 403 AUTH_FORBIDDEN). | Should | FR-030, FR-002 |
+| SRS-RET-03 | Voided sales cannot be partially returned (`SALE_ALREADY_VOIDED`). Completed sales with one or more partial returns cannot be whole-sale voided (`SALE_HAS_RETURNS`). | Should | FR-030, FR-025 |
+| SRS-RET-04 | Returned quantities per `sale_item_id` shall be whole units not exceeding remaining unreturned quantity (`RETURN_QUANTITY_EXCEEDED`). All VND monetary inputs and refunds are whole integers (0 decimals): sale-level discounts are allocated across lines via deterministic largest-remainder whole-VND division so line net totals sum to `sales.total`; partial-unit refunds use `floor((netLineTotal * returnQty) / originalQty)` in whole VND capped at `remainingRefundable`, and the final returned unit reconciles exact `remainingRefundable` so cumulative refunds never exceed `sales.total`. Client preview executes the exact same integer formula. | Should | FR-030, BR-08 |
+| SRS-RET-05 | Items marked `restock` shall atomically increment `products.stock_qty` (even if inactive) and insert a `return_restock` `inventory_transactions` row; items marked `damaged` shall record `sale_return_items` without incrementing sellable `stock_qty` so `AC-015a` remains exact. | Should | FR-030, SRS-INV-01, 02 |
+| SRS-RET-06 | Serial-tracked items require matching unique `serialNumbers` belonging to the `sale_item_id`: `restock` sets `sale_item_serials.released_at` for resale, while `damaged` prevents re-selling or claiming the returned serials and prevents returning any serial twice. | Should | FR-030, FR-027 |
+| SRS-RET-07 | Returning a serial or line with a non-Cancelled warranty claim shall be rejected (`SALE_ITEM_HAS_CLAIMS`). Warranties for returned serials or fully returned non-serial lines cannot be claimed (`WARRANTY_RETURNED`). | Should | FR-030, FR-022 |
+| SRS-RET-08 | Because no payment gateway exists in scope, returns shall use an offline manual refund recording workflow requiring `refundMethod`, `reason`, optional `refundReference`, and explicit `confirmRefundRecorded: true`. | Should | FR-030, BSR §4.4 |
+| SRS-RET-09 | Partial returns shall require `Idempotency-Key` (with advisory lock replay), lock `sales` (`FOR UPDATE`) and `products` in ascending ID order, roll back atomically on any failure, and write an audit entry in `audit_logs`. | Should | FR-030, NFR-08, NFR-09 |
+| SRS-RET-10 | Receipts, sales history, dashboard, sales report, customer lifetime spend, and exports shall reflect net totals after returns, attributing refunds to `returned_at` in the store time zone. | Should | FR-030, SRS-RPT-05 |
+
 ## 4. External Interface Requirements
 
 ### 4.1 User Interface
@@ -339,7 +366,7 @@ Sorting lines by product_id in step 3 keeps lock order the same for all sales an
 | SRS-UI-04 | Void, deactivate, import commit and claim reject/cancel shall ask for confirmation.                                                                                                                                                                                                                 | Must         | PRD §8        |
 | SRS-UI-05 | Every screen shall show loading and error states. Submit buttons shall be disabled while a request is in progress.                                                                                                                                                                                  | Must         | NFR-09        |
 | SRS-UI-06 | Unauthenticated users shall be redirected to login and returned to the requested page afterwards. Menu items not allowed for the role shall be hidden (a convenience only; SRS-AUTH-08 is the control). An expired session shall return the user to login without losing a POS cart held in memory. | Must         | FR-001        |
-| SRS-UI-07 | Dates shall display in the store time zone (configured via infrastructure `TZ` environment variable) and money using the configured currency and decimals.                                                                                                                                          | Must         | SRS-SET-01    |
+| SRS-UI-07 | Dates shall display in the store time zone (configured via infrastructure `TZ` environment variable) and all money values shall display in `VND` with `0` decimal places. | Must | SRS-SET-01 |
 
 Screens: Login; Dashboard; POS; Products; Categories; Inventory; Sales History; Customers; Import; Reports and Export; Users; Audit Log; Settings; Suppliers, Warranty and Claims (Phase 2). Screen behaviour is described in PRD §4 and §8.
 
@@ -361,7 +388,7 @@ Screens: Login; Dashboard; POS; Products; Categories; Inventory; Sales History; 
 | POST /auth/change-password                                                                                            | Admin, Staff                        | Change own password.                                       | SRS-USR-05        |
 | GET, POST /users; PATCH /users/:id; POST /users/:id/reset-password                                                    | Admin                               | Manage users.                                              | SRS-USR-01 to 04  |
 | GET, POST /categories; PATCH /categories/:id                                                                          | GET: both. Write: Admin             | Manage categories.                                         | SRS-CAT-01, 02    |
-| GET /products, /products/:id; POST /products; PATCH /products/:id                                                     | GET: both. Write: Admin             | Search, view, create and update products.                  | SRS-PRD-01 to 07  |
+| GET /products, /products/:id; POST /products; PATCH /products/:id; POST/DELETE /products/:id/image; GET /products/images/:key | Read: both/public key. Write: Admin | Search, view, update products and manage product images.   | SRS-PRD-01..07, SRS-IMG-01..06 |
 | GET /products/:id/movements; GET /inventory                                                                           | Admin, Staff                        | Movement history and stock list.                           | SRS-INV-05, 06    |
 | POST /inventory/stock-in                                                                                              | Admin, Staff                        | Record stock-in.                                           | SRS-INV-03        |
 | POST /inventory/adjustments                                                                                           | Admin                               | Adjust stock.                                              | SRS-INV-04        |
@@ -369,8 +396,9 @@ Screens: Login; Dashboard; POS; Products; Categories; Inventory; Sales History; 
 | POST /sales (Idempotency-Key header)                                                                                  | Admin, Staff                        | Complete a sale.                                           | SRS-SAL-01 to 09  |
 | GET /sales, /sales/filter-users, /sales/:id                                                                           | Admin, Staff                        | Sales history and detail.                                  | SRS-SAL-11        |
 | POST /sales/:id/void                                                                                                  | Admin                               | Void a sale.                                               | SRS-VOID-01 to 06 |
+| POST /sales/:id/returns (Idempotency-Key); GET /sales/:id/returns, /returns, /returns/:id                             | Admin, Staff (`damaged`: Admin)     | Process counter partial returns & view refund history.     | SRS-RET-01 to 10  |
 | POST /imports/preview (multipart); POST /imports/:id/commit; GET /imports, /imports/:id/errors.csv, /imports/template | Admin                               | Import with preview, commit, logs, error report, template. | SRS-IMP-01 to 10  |
-| GET /exports/products, /exports/inventory, /exports/sales, /exports/reports/:name (format=xlsx or csv)                | Admin                               | Export data and reports.                                   | SRS-EXP-01 to 05  |
+| GET /exports/products, /exports/inventory, /exports/sales, /exports/returns, /exports/reports/:name (format=xlsx or csv) | Admin                               | Export data and reports.                                   | SRS-EXP-01 to 05  |
 | GET /reports/dashboard, /reports/sales, /reports/inventory, /reports/warranty                                         | Admin, Staff (limited)              | Dashboard and reports.                                     | SRS-RPT-01 to 06  |
 | GET /audit-logs                                                                                                       | Admin                               | View audit log.                                            | SRS-AUD-04        |
 | GET, PATCH /settings                                                                                                  | GET: both. PATCH: Admin             | Currency settings (store time zone is managed via container TZ env var). | SRS-SET-01        |
@@ -685,6 +713,12 @@ Index on (status, expected_return_date). Sequence for claim numbers.
 | **IMPORT_EXPIRED**           | 410      | The preview expired; upload the file again.                                                |
 | **EXPORT_TOO_LARGE**         | 413      | More than 50,000 rows requested.                                                           |
 | **RATE_LIMITED**             | 429      | Too many requests.                                                                         |
+| **IMAGE_FILE_TYPE**          | 415      | Uploaded product image is not a valid JPEG, PNG, or WebP file.                             |
+| **IMAGE_LIMIT_EXCEEDED**     | 413      | Uploaded product image exceeds 2 MB or 4096 × 4096 px bounds.                              |
+| **RETURN_QUANTITY_EXCEEDED** | 409      | Requested return quantity exceeds remaining unreturned quantity or amount.                 |
+| **SALE_HAS_RETURNS**         | 409      | A completed sale with partial returns cannot be whole-sale voided.                         |
+| **SALE_ITEM_HAS_CLAIMS**     | 409      | The sale item or serial has an active non-Cancelled warranty claim and cannot be returned. |
+| **WARRANTY_RETURNED**        | 409      | The underlying warranty item/serial has been returned and refunded.                        |
 | **INTERNAL_ERROR**           | 500      | Unexpected failure. Nothing is saved; details are logged without personal data.            |
 
 ## 9. Verification and Traceability
@@ -693,9 +727,9 @@ Index on (status, expected_return_date). Sequence for claim numbers.
 
 - **Unit tests:** every business rule BR-01 to BR-19 and validation function (SKU, discount, transitions, warranty dates, overdue).
 
-- **API integration tests (Supertest) against a real PostgreSQL test database:** every endpoint for success, validation errors and role errors; sale, void and import transactions; concurrent sale of the last unit; rollback on failure; Idempotency-Key replay.
+- **API integration tests (Node.js native `node --test` + `fetch`) against a real PostgreSQL test database:** every endpoint for success, validation errors and role errors; sale, void, return, and import transactions; concurrent sale of the last unit; rollback on failure; Idempotency-Key replay.
 
-- **End-to-end tests (Playwright):** login, sale at 360 px width, import with preview, void, claim lifecycle.
+- **Client unit tests & manual E2E checks:** composable recovery checks (`node --test`) plus responsive manual verification (360 px mobile, 768 px tablet, 1280 px desktop) for login, POS, import preview, void, return, and claim lifecycle.
 
 - **Non-functional tests:** load test, backup restore drill, DB-role check for append-only tables, log inspection.
 
@@ -754,7 +788,7 @@ Writing detailed requirements exposed gaps in the BRD/PRD v3.1. These items were
 
 ## Appendix B. Open Items
  
-- **O-01:** Currency and decimals (default USD, 2 decimals, configured via `/settings`).
+- **O-01 (Closed):** Currency and decimals locked read-only to domestic Vietnamese Dong (`VND`, `0` decimal places, `T-165`); currency/precision updates are rejected with HTTP 422.
 - **O-02 (Closed):** Store time zone is permanently resolved to GMT+7 (`Asia/Ho_Chi_Minh` / Vietnam) managed at the infrastructure level via the Node.js Docker container's `TZ` environment variable (dynamic database-driven timezone settings removed).
 - **O-03:** Real Excel samples to finalize column mappings.
 - **O-04:** Hosting plan for UAT and demo.

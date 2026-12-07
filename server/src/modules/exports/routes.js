@@ -21,7 +21,7 @@ router.get(
   exportController
 );
 
-// Route: GET /:type - Export datasets (products, inventory, sales, claims)
+// Route: GET /:type - Export datasets (products, inventory, sales, claims, returns)
 router.get(
   '/:type',
   exportController

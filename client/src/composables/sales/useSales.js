@@ -101,12 +101,18 @@ export function useSales() {
     loadSales: table.loadSales,
     onTableOptions: table.onTableOptions,
 
-    // Detail & Void state & methods
+    // Detail, Return & Void state & methods
     selectedSale: detail.selectedSale,
     detailOpen: detail.detailOpen,
     receiptDialogOpen: detail.receiptDialogOpen,
+    returnDialogOpen: detail.returnDialogOpen,
+    returnSlipOpen: detail.returnSlipOpen,
+    selectedReturnDetail: detail.selectedReturnDetail,
     openReceipt: detail.openReceipt,
     closeReceipt: detail.closeReceipt,
+    openReturnDialog: detail.openReturnDialog,
+    openReturnSlip: detail.openReturnSlip,
+    handleReturnSubmitted: detail.handleReturnSubmitted,
     voidReason: detail.voidReason,
     showSale: detail.showSale,
     voidSelectedSale: detail.voidSelectedSale,

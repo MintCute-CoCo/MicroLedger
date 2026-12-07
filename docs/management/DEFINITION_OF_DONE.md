@@ -32,8 +32,8 @@ The unchecked boxes below are a per-task evidence template. They are not project
 - [ ] No suppression comments without a cited doc section.
 
 ### 1.1 UI/UX & Component Architecture
-- [x] **Strict Vuetify 3 Primitives**: All 18 route views (16 authenticated panels + 2 auth flows) use native Vuetify 3 components (`v-container`, `v-row`, `v-col`, `v-card`, `v-data-table` / `ResponsiveTable`, `v-btn`, `v-select`, `v-chip`, `v-dialog`). Zero raw HTML tables (`<table>`) and zero scoped CSS layout hacks.
-- [x] **Universal Layout Wrapper**: All 16 authenticated views are wrapped in an identical `<v-container fluid class="pa-4 pa-md-6">` container, ensuring zero vertical jumps or header shifts during route navigation.
+- [x] **Strict Vuetify 3 Primitives**: All 19 route views (17 authenticated panels + 2 auth flows) use native Vuetify 3 components (`v-container`, `v-row`, `v-col`, `v-card`, `v-data-table` / `ResponsiveTable`, `v-btn`, `v-select`, `v-chip`, `v-dialog`). Zero raw HTML tables (`<table>`) and zero scoped CSS layout hacks.
+- [x] **Universal Layout Wrapper**: All 17 authenticated views are wrapped in an identical `<v-container fluid class="pa-4 pa-md-6">` container, ensuring zero vertical jumps or header shifts during route navigation.
 - [x] **Typographic Standardization**: Universal typography scale applied across all panels in strict compliance with `AI_CONTEXT.md`:
   - `text-h5 font-weight-bold` for Page Titles
   - `text-h6 font-weight-bold` for Card Headers & Modals
@@ -61,8 +61,8 @@ The unchecked boxes below are a per-task evidence template. They are not project
 ## 2. Living Documentation Gate
 
 The project documentation suite is considered **Done** and ready for repository presentation when:
-- [x] **Categorized Organization**: All 25 specification documents organized into 6 dedicated domain subdirectories (`foundation/`, `requirements/`, `architecture/`, `management/`, `verification/`, `guidelines/`) with a master index at `docs/README.md`.
-- [x] **Traceability & Consistency**: Specifications align 100% with the as-built reality (18 route views, 15 backend domain modules, 16 relational database tables, append-only security on sales/items/ledger/audit, container `TZ=Asia/Ho_Chi_Minh` timezone, and calibrated audit claims; T-134).
+- [x] **Categorized Organization**: All 27 repository-owned Markdown documents (root `README.md`, `docs/README.md`, `docs/diagrams/README.md`, and 24 domain documents across 6 subdirectories) organized cleanly with a master index at `docs/README.md`.
+- [x] **Traceability & Consistency**: Specifications align 100% with the as-built reality (19 route views, 16 backend domain modules, 19 relational database tables, 3 sequences, append-only security on sales/items/returns/ledger/audit, container `TZ=Asia/Ho_Chi_Minh` timezone, locked VND currency, and calibrated audit claims; T-134, T-165).
 - [x] **Zero Broken Links**: All internal Markdown hyperlinks validated and verified with 0 broken links.
 - [x] **Clean Encoding**: All documents verified in 100% clean UTF-8 with zero mojibake or corrupted characters.
 - [x] **Mandatory Management Synchronization**: All records in `docs/management/` (`STATUS.md`, `TASK_BACKLOG.md`, `DEVELOPMENT_ROADMAP.md`, `DEFINITION_OF_DONE.md`) updated synchronously with each commit.
@@ -78,17 +78,18 @@ Criteria governing backend release readiness and automated CI verification:
 - [x] **Role Authorization**: Admin vs Staff RBAC enforced on every API route; Staff responses strictly redact `cost_price` and profit margin data.
 - [x] **Stock Ledger Invariant**: Every inventory change writes an immutable transaction in `inventory_transactions` within the same database transaction.
 - [x] **Conditional Atomic Deductions**: POS sales decrement inventory using conditional atomic SQL queries (`WHERE stock_qty >= $qty`); negative stock mathematically impossible (`CHECK stock_qty >= 0`).
-- [x] **Append-Only Database Security**: Runtime role `app_user` is demonstrably unable to update/delete `audit_logs`, `inventory_transactions`, `sales`, and `sale_items`, with only column-level status/reason updates allowed on `sales` for the documented void workflow (T-130).
+- [x] **Append-Only Database Security**: Verify `UPDATE`/`DELETE` on `audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials` are revoked directly inside migrations and role-provisioning/reset scripts without default mutation leakage (`T-130`, `T-161`).
 - [x] **Destructive Script Safety**: Reset and clean scripts (`reset.js`, `clean.js`) refuse production targets without explicit `ALLOW_DESTRUCTIVE_DB=true`, require production password configuration, and omit plaintext credentials from console logs (T-129).
-- [x] **Backup and Recovery**: Scheduled backups cover all 16 system tables, enforce seven-day retention, and are verified through a true restoration drill (`restoreFromBackup`) resetting identity sequences (T-065, T-131).
+- [x] **Backup and Recovery**: Scheduled backups cover all 19 system tables plus `PRODUCT_IMAGES_DIR` when local image storage is active, enforce seven-day retention, stage/validate image assets pre-flight, and restore DB + images with truthful rollback semantics (`T-065`, `T-131`, `T-153`, `T-162`).
 - [x] **Authenticated Production Restore**: Production restore rejects snapshots without a valid keyed HMAC or authenticated AES-GCM envelope (T-152).
+- [x] **Refund Estimate Parity**: The amount shown before manual refund confirmation matches server calculation at the configured store currency precision (`VND`, 0 decimals) (T-164).
 - [x] **Production Hardening**: Production env schema fails closed if `APP_DATABASE_URL` or `JWT_SECRET` (min 32 chars) is missing; OWASP security headers (`nosniff`, `DENY`, `HSTS`, `CSP`) active on all responses (T-132).
-- [x] **Dependency Review**: Moderate uuid dependency advisory resolved via `overrides` in `server/package.json`; `npm audit --omit=dev` verifies 0 vulnerabilities (T-133).
+- [x] **Dependency Review**: Moderate uuid dependency advisory resolved via `overrides` in `server/package.json`; `npm --prefix server audit --omit=dev` verifies 0 critical/high vulnerabilities (6 moderate transitive advisories in `exceljs -> archiver -> glob`) (T-133, T-160).
 - [x] **Application Log Privacy**: Intercept application stdout/stderr streams during authentication and error handling to verify customer credentials, password hashes, and tokens are completely absent from logs (T-067).
 - [x] **Server-Side File Processing**: Spreadsheet imports (`.xlsx`, `.csv`) processed in-memory via streaming ExcelJS with 60-minute preview TTL; export formulas neutralized.
 
 ### 3.2 Testing, CI & Verification
-- [x] **Automated Acceptance Suite**: All 43 functional acceptance criteria (AC-001 through AC-043) verified against a live PostgreSQL test instance across 11 test suites (`server/tests/`).
+- [x] **Automated Acceptance Suite**: All 53 functional acceptance criteria (`AC-001` through `AC-053`) verified against a live PostgreSQL test instance across 13 server test suites (`70` cases) plus `1` client form-retry unit test (`client/tests/product-form-retry.test.js`).
 - [x] **Automated GitHub Actions CI**: Continuous integration workflow (`.github/workflows/ci.yml`) executes client build, Knex migrations, application role provisioning, seed population, and server test suites on Ubuntu with PostgreSQL 16.
 - [x] **Performance Benchmarks**: P95 product search latency $\le 1,000$ ms and P95 sales latency $\le 2,000$ ms verified via `scripts/load-test.js`.
 - [x] **Authentic PC Hardware Seeds**: Database populated with authentic Vietnamese PC hardware store inventory (Intel, AMD, MSI, Corsair, WD, Kingston) across 500+ records.

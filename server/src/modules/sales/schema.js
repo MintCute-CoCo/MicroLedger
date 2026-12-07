@@ -19,14 +19,14 @@ const amount = z.union([
   z
     .string()
     .trim()
-    .regex(/^\d{1,10}(?:\.\d{1,2})?$/, 'Enter a non-negative amount with up to 2 decimal places.'),
+    .regex(/^\d{1,10}(?:\.0{1,2})?$/, 'Enter a whole-number VND amount (0 decimal places).'),
   z
     .number()
     .finite('Amount must be finite.')
     .nonnegative('Amount cannot be negative.')
     .refine(
-      (value) => /^\d{1,10}(?:\.\d{1,2})?$/.test(String(value)),
-      'Enter a non-negative amount with up to 2 decimal places.'
+      (value) => /^\d{1,10}(?:\.0{1,2})?$/.test(String(value)),
+      'Enter a whole-number VND amount (0 decimal places).'
     )
     .transform(String),
 ]);

@@ -128,20 +128,36 @@ function getCustomerInitials(customer) {
       </template>
 
       <template #item.total="{ item }">
-        <span class="text-body-2 font-weight-bold">
-          {{ formatMoney(item.total) }}
-        </span>
+        <div>
+          <span class="text-body-2 font-weight-bold">
+            {{ formatMoney(item.returnCount > 0 ? item.netTotal : item.total) }}
+          </span>
+          <div v-if="item.returnCount > 0" class="text-caption text-warning">
+            Refunded {{ formatMoney(item.returnedTotal) }}
+          </div>
+        </div>
       </template>
 
       <template #item.status="{ item }">
-        <v-chip
-          size="small"
-          :color="item.status === 'completed' ? 'success' : 'error'"
-          variant="tonal"
-          class="text-caption font-weight-medium"
-        >
-          {{ item.status === 'completed' ? 'Completed' : 'Voided' }}
-        </v-chip>
+        <div class="d-flex flex-wrap ga-1 align-center">
+          <v-chip
+            size="small"
+            :color="item.status === 'Completed' || item.status === 'completed' ? 'success' : 'error'"
+            variant="tonal"
+            class="text-caption font-weight-medium"
+          >
+            {{ item.status === 'Completed' || item.status === 'completed' ? 'Completed' : 'Voided' }}
+          </v-chip>
+          <v-chip
+            v-if="item.returnStatus && item.returnStatus !== 'none'"
+            size="small"
+            color="warning"
+            variant="tonal"
+            class="text-caption font-weight-medium"
+          >
+            {{ item.returnStatus === 'fully_returned' ? 'Fully returned' : 'Partially returned' }}
+          </v-chip>
+        </div>
       </template>
 
       <template #item.actions="{ item }">

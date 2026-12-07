@@ -106,6 +106,13 @@ const props = defineProps({
         </span>
       </template>
 
+      <!-- Format Refunds -->
+      <template #item.refunds="{ item }">
+        <span class="text-warning">
+          {{ formatMoney(toCents(item.refunds)) }}
+        </span>
+      </template>
+
       <!-- Format Net Total (text-primary utility class, zero inline styles) -->
       <template #item.total="{ item }">
         <strong class="font-weight-bold text-primary">

@@ -122,12 +122,12 @@
 - **Showcase:**
   1. Run `npm test` in `server/`.
   2. Show that all automated acceptance test suites pass with 100% green status.
-  3. Run `node scripts/load-test.js` to demonstrate real-time load performance:
-     - Search latency: **8.86 ms** (target $\le 1,000$ ms)
-     - Sale transaction latency: **15.80 ms** (target $\le 2,000$ ms)
+  3. Run `node scripts/load-test.js` to demonstrate real-time load performance (historical Phase 1–2 baseline run):
+     - Historical P95 search latency: **8.86 ms** (target $\le 1,000$ ms)
+     - Historical P95 sale transaction latency: **15.80 ms** (target $\le 2,000$ ms)
   4. Highlight the **Database Security Constraint (NFR-12)**:
-     - Show that the PostgreSQL application user role `app_user` has `UPDATE` and `DELETE` revoked on `audit_logs` and `inventory_transactions`. Even a rogue SQL injection cannot alter audit history.
-  5. Reference the **UAT SUS Usability Score of 90.0 / 100** (Grade A+).
+     - Show that the PostgreSQL application user role `app_user` has `UPDATE` and `DELETE` revoked on `audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials`. Even a rogue SQL injection cannot alter ledger/return/audit history.
+  5. Reference the **historical UAT SUS Usability Score of 90.0 / 100** (Grade A+).
 
 ---
 

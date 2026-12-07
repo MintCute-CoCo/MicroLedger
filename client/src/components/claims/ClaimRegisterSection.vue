@@ -58,7 +58,22 @@ const emit = defineEmits([
   'options',
   'show-detail',
   'start-transition',
+  'update:filters',
 ]);
+
+/**
+ * Emits a partial filter update to parent composable state without mutating props directly.
+ *
+ * @param {string} key - Filter field name.
+ * @param {*} value - Updated filter value.
+ * @returns {void}
+ */
+function updateFilterField(key, value) {
+  emit('update:filters', {
+    ...props.filters,
+    [key]: value,
+  });
+}
 </script>
 
 <template>
@@ -108,7 +123,7 @@ const emit = defineEmits([
           <v-row dense>
             <v-col cols="12" sm="6" md="4">
               <v-select
-                v-model="props.filters.status"
+                :model-value="props.filters.status"
                 :items="[
                   { title: 'All statuses', value: 'all' },
                   ...props.statuses.map((status) => ({ title: status, value: status }))
@@ -117,11 +132,12 @@ const emit = defineEmits([
                 variant="outlined"
                 density="compact"
                 hide-details
+                @update:model-value="updateFilterField('status', $event)"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-select
-                v-model="props.filters.supplierId"
+                :model-value="props.filters.supplierId"
                 :items="[
                   { title: 'All suppliers', value: null },
                   ...props.suppliers.map((supplier) => ({
@@ -134,47 +150,52 @@ const emit = defineEmits([
                 density="compact"
                 hide-details
                 clearable
+                @update:model-value="updateFilterField('supplierId', $event)"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-text-field
-                v-model="props.filters.phone"
+                :model-value="props.filters.phone"
                 label="Customer phone"
                 placeholder="Search phone"
                 prepend-inner-icon="mdi-magnify"
                 variant="outlined"
                 density="compact"
                 hide-details
+                @update:model-value="updateFilterField('phone', $event)"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-text-field
-                v-model="props.filters.from"
+                :model-value="props.filters.from"
                 type="date"
                 label="From claim date"
                 :max="props.filters.to || undefined"
                 variant="outlined"
                 density="compact"
                 hide-details
+                @update:model-value="updateFilterField('from', $event)"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-text-field
-                v-model="props.filters.to"
+                :model-value="props.filters.to"
                 type="date"
                 label="To claim date"
                 :min="props.filters.from || undefined"
                 variant="outlined"
                 density="compact"
                 hide-details
+                @update:model-value="updateFilterField('to', $event)"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
               <v-checkbox
-                v-model="props.filters.overdue"
+                :model-value="props.filters.overdue"
                 label="Overdue only"
                 density="compact"
                 hide-details
+                @update:model-value="updateFilterField('overdue', Boolean($event))"
               />
             </v-col>
           </v-row>

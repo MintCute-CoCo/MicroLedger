@@ -45,7 +45,7 @@ const props = defineProps({
     />
 
     <v-card-text v-if="props.data.overdue?.length">
-      <h3 class="text-subtitle-1 font-weight-bold">Overdue claims</h3>
+      <h3 class="text-h6 font-weight-bold">Overdue claims</h3>
       <ResponsiveTable
         :headers="props.overdueHeaders"
         :items="props.data.overdue"
@@ -59,7 +59,7 @@ const props = defineProps({
     </v-card-text>
 
     <v-card-text v-if="props.data.bySupplier?.length">
-      <h3 class="text-subtitle-1 font-weight-bold">Claims by supplier</h3>
+      <h3 class="text-h6 font-weight-bold">Claims by supplier</h3>
       <ResponsiveTable
         :headers="props.supplierHeaders"
         :items="props.data.bySupplier"

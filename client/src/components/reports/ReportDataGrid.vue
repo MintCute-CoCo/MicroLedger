@@ -15,6 +15,7 @@ import { toRef } from 'vue';
 import { useSalesReportGrid } from '../../composables/reports/useSalesReportGrid.js';
 import ReportSummaryCards from './ReportSummaryCards.vue';
 import ReportGroupedTable from './ReportGroupedTable.vue';
+import ReportReturnsTable from './ReportReturnsTable.vue';
 import ReportVoidedTable from './ReportVoidedTable.vue';
 
 const props = defineProps({
@@ -30,6 +31,10 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  returns: {
+    type: Array,
+    default: () => [],
+  },
   busy: {
     type: Boolean,
     default: false,
@@ -39,12 +44,15 @@ const props = defineProps({
 const {
   dynamicTableHeaders,
   voidedTableHeaders,
+  returnsTableHeaders,
   financialSummary,
   voidedSummary,
+  returnsSummary,
 } = useSalesReportGrid({
   group: toRef(props, 'group'),
   groups: toRef(props, 'groups'),
   voided: toRef(props, 'voided'),
+  returns: toRef(props, 'returns'),
 });
 </script>
 
@@ -68,7 +76,15 @@ const {
       </template>
     </ReportGroupedTable>
 
-    <!-- SECTION 3: Dedicated Voided Sales Table (SRS-RPT-02) -->
+    <!-- SECTION 3: Partial Returns & Refunds Table -->
+    <ReportReturnsTable
+      :returns="props.returns"
+      :returns-summary="returnsSummary"
+      :headers="returnsTableHeaders"
+      :busy="props.busy"
+    />
+
+    <!-- SECTION 4: Dedicated Voided Sales Table (SRS-RPT-02) -->
     <ReportVoidedTable
       :voided="props.voided"
       :voided-summary="voidedSummary"

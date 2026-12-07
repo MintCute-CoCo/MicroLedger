@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue';
-import { apiRequest } from '../../api/client.js';
+import { apiRequest, resolveApiAssetUrl } from '../../api/client.js';
 
 /**
  * Visual badge and card accent color palette for products.
@@ -208,6 +208,8 @@ export function useProductsTable({
           tone: assignedTone,
           warrantyMonths: item.warrantyMonths,
           tracksSerial: item.tracksSerial,
+          imageUrl: resolveApiAssetUrl(item.imageUrl),
+          imageUpdatedAt: item.imageUpdatedAt || null,
         };
 
         if (item.costPrice !== undefined) {

@@ -151,6 +151,37 @@ export async function fetchTodaySalesTotals(timeZone, boundariesOrDate, trxOrDb)
 }
 
 /**
+ * Calculates today's total refunded amount (attributed to `returned_at`) in the store's time zone.
+ *
+ * @param {string} timeZone - Configured store time zone.
+ * @param {string|Object} boundariesOrDate - Precomputed boundary object or YYYY-MM-DD date string.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} [trxOrDb] - Knex client or transaction.
+ * @returns {Promise<{ total: string|null, count: number|string }>} Aggregated refunds for today.
+ */
+export async function fetchTodayReturnsTotals(timeZone, boundariesOrDate, trxOrDb) {
+  const db = trxOrDb || requireDatabase();
+
+  const startTimestamp = typeof boundariesOrDate === 'object' && boundariesOrDate.todayStartTimestamp
+    ? boundariesOrDate.todayStartTimestamp
+    : `${boundariesOrDate} 00:00:00.000`;
+
+  const endTimestamp = typeof boundariesOrDate === 'object' && boundariesOrDate.todayEndTimestamp
+    ? boundariesOrDate.todayEndTimestamp
+    : `${boundariesOrDate} 23:59:59.999`;
+
+  const totals = await db('sale_returns')
+    .whereRaw(
+      '(returned_at AT TIME ZONE ?) >= ?::timestamp AND (returned_at AT TIME ZONE ?) <= ?::timestamp',
+      [timeZone, startTimestamp, timeZone, endTimestamp]
+    )
+    .sum({ total: 'refund_amount' })
+    .count({ count: '*' })
+    .first();
+
+  return totals;
+}
+
+/**
  * Retrieves daily aggregated sales volume and revenue for the trailing 7 days
  * evaluated relative to the store's configured time zone.
  *
@@ -183,6 +214,44 @@ export async function fetch7DaySalesTrend(timeZone, boundariesOrDate, trxOrDb) {
      WHERE s.status = 'completed'
        AND (s.sold_at AT TIME ZONE ?) >= ?::timestamp
        AND (s.sold_at AT TIME ZONE ?) <= ?::timestamp
+     GROUP BY 1
+     ORDER BY 1`,
+    [timeZone, timeZone, startTimestamp, timeZone, endTimestamp]
+  );
+
+  return dailyRows.rows;
+}
+
+/**
+ * Retrieves daily aggregated refund totals over the trailing 7 days attributed to `returned_at`
+ * in the store's configured time zone.
+ *
+ * @param {string} timeZone - Configured store time zone.
+ * @param {string|Object} boundariesOrDate - Precomputed boundary object or YYYY-MM-DD date string.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} [trxOrDb] - Knex client or transaction.
+ * @returns {Promise<Array<{ day: string, total: string, count: number }>>} Daily return totals.
+ */
+export async function fetch7DayReturnsTrend(timeZone, boundariesOrDate, trxOrDb) {
+  const db = trxOrDb || requireDatabase();
+
+  let startTimestamp;
+  let endTimestamp;
+
+  if (typeof boundariesOrDate === 'object' && boundariesOrDate.sevenDaysStartTimestamp) {
+    startTimestamp = boundariesOrDate.sevenDaysStartTimestamp;
+    endTimestamp = boundariesOrDate.todayEndTimestamp;
+  } else {
+    startTimestamp = `${boundariesOrDate} 00:00:00.000`;
+    endTimestamp = `${boundariesOrDate} 23:59:59.999`;
+  }
+
+  const dailyRows = await db.raw(
+    `SELECT (sr.returned_at AT TIME ZONE ?)::date::text AS day,
+            COALESCE(SUM(sr.refund_amount), 0)::text AS total,
+            COUNT(*)::int AS count
+     FROM sale_returns sr
+     WHERE (sr.returned_at AT TIME ZONE ?) >= ?::timestamp
+       AND (sr.returned_at AT TIME ZONE ?) <= ?::timestamp
      GROUP BY 1
      ORDER BY 1`,
     [timeZone, timeZone, startTimestamp, timeZone, endTimestamp]
@@ -229,10 +298,45 @@ export async function fetchTopSellingProducts(timeZone, boundariesOrDate, limit 
     )
     .sum({ quantity: 'si.quantity' })
     .sum({ revenue: 'si.line_total' })
-    .orderBy('quantity', 'desc')
-    .limit(limit);
+    .orderBy('quantity', 'desc');
 
   return topProducts;
+}
+
+/**
+ * Retrieves returned quantities and refund amounts grouped by product over the trailing 7 days
+ * attributed to `returned_at` in the store's configured time zone.
+ *
+ * @param {string} timeZone - Configured store time zone.
+ * @param {string|Object} boundariesOrDate - Precomputed boundary object or YYYY-MM-DD date string.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} [trxOrDb] - Knex client or transaction.
+ * @returns {Promise<Array<Object>>} Returned product totals within window.
+ */
+export async function fetch7DayReturnedProducts(timeZone, boundariesOrDate, trxOrDb) {
+  const db = trxOrDb || requireDatabase();
+
+  let startTimestamp;
+  let endTimestamp;
+
+  if (typeof boundariesOrDate === 'object' && boundariesOrDate.sevenDaysStartTimestamp) {
+    startTimestamp = boundariesOrDate.sevenDaysStartTimestamp;
+    endTimestamp = boundariesOrDate.todayEndTimestamp;
+  } else {
+    startTimestamp = `${boundariesOrDate} 00:00:00.000`;
+    endTimestamp = `${boundariesOrDate} 23:59:59.999`;
+  }
+
+  return db('sale_return_items as sri')
+    .join('sale_returns as sr', 'sr.id', 'sri.sale_return_id')
+    .join('sale_items as si', 'si.id', 'sri.sale_item_id')
+    .whereRaw(
+      '(sr.returned_at AT TIME ZONE ?) >= ?::timestamp AND (sr.returned_at AT TIME ZONE ?) <= ?::timestamp',
+      [timeZone, startTimestamp, timeZone, endTimestamp]
+    )
+    .groupBy('si.product_id')
+    .select('si.product_id as productId')
+    .sum({ quantity: 'sri.quantity' })
+    .sum({ refundTotal: 'sri.refund_amount' });
 }
 
 /**
@@ -351,13 +455,17 @@ export async function fetchSalesReportGroups(filters, timeZone, trxOrDb) {
   const groups = await query
     .select({ [selected.key]: selected.expression })
     .select(db.raw('sum(si.quantity)::int as quantity'))
-    .sum({ subtotal: db.raw('si.line_total') })
-    .sum({
-      discount: db.raw('case when s.subtotal > 0 then s.discount_amount * si.line_total / s.subtotal else 0 end'),
-    })
-    .sum({
-      total: db.raw('case when s.subtotal > 0 then s.total * si.line_total / s.subtotal else 0 end'),
-    })
+    .select(db.raw('round(coalesce(sum(si.line_total), 0), 2)::text as subtotal'))
+    .select(
+      db.raw(
+        'round(coalesce(sum(case when s.subtotal > 0 then s.discount_amount * si.line_total / s.subtotal else 0 end), 0), 2)::text as discount'
+      )
+    )
+    .select(
+      db.raw(
+        'round(coalesce(sum(case when s.subtotal > 0 then s.total * si.line_total / s.subtotal else 0 end), 0), 2)::text as total'
+      )
+    )
     .groupByRaw('1')
     .orderByRaw('1 asc')
     .limit(5000);
@@ -366,6 +474,143 @@ export async function fetchSalesReportGroups(filters, timeZone, trxOrDb) {
     selectedKey: selected.key,
     groups,
   };
+}
+
+/**
+ * Retrieves aggregated return quantities and refund totals grouped by the same dimension
+ * as the sales report, attributed strictly to `sr.returned_at` in store time zone.
+ *
+ * @param {Object} filters - Sales report filter criteria.
+ * @param {string} timeZone - Configured store time zone.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} [trxOrDb] - Knex client or transaction.
+ * @returns {Promise<{ selectedKey: string, groups: Array<Object> }>} Grouping key and return aggregations.
+ */
+export async function fetchSalesReportReturnGroups(filters, timeZone, trxOrDb) {
+  const db = trxOrDb || requireDatabase();
+
+  const groupExpressions = {
+    day: {
+      expression: db.raw('(sr.returned_at at time zone ?)::date::text', [timeZone]),
+      key: 'day',
+    },
+    product: {
+      expression: 'si.name_snapshot',
+      key: 'product',
+    },
+    category: {
+      expression: 'c.name',
+      key: 'category',
+    },
+    user: {
+      expression: 'u.full_name',
+      key: 'user',
+    },
+    payment: {
+      expression: 'sr.refund_method',
+      key: 'paymentMethod',
+    },
+  };
+
+  const selected = groupExpressions[filters.group];
+
+  const query = db('sale_return_items as sri')
+    .join('sale_returns as sr', 'sr.id', 'sri.sale_return_id')
+    .join('sale_items as si', 'si.id', 'sri.sale_item_id')
+    .join('products as p', 'p.id', 'si.product_id')
+    .join('categories as c', 'c.id', 'p.category_id')
+    .join('users as u', 'u.id', 'sr.user_id');
+
+  applyDateRange(query, 'sr.returned_at', filters, timeZone);
+
+  if (filters.user_id) {
+    query.where('sr.user_id', filters.user_id);
+  }
+
+  if (filters.category_id) {
+    query.where('p.category_id', filters.category_id);
+  }
+
+  if (filters.product_id) {
+    query.where('si.product_id', filters.product_id);
+  }
+
+  if (filters.payment_method) {
+    query.where('sr.refund_method', filters.payment_method);
+  }
+
+  const groups = await query
+    .select({ [selected.key]: selected.expression })
+    .select(db.raw('sum(sri.quantity)::int as quantity'))
+    .select(db.raw('round(coalesce(sum(sri.refund_amount), 0), 2)::text as refunds'))
+    .groupByRaw('1')
+    .orderByRaw('1 asc')
+    .limit(5000);
+
+  return {
+    selectedKey: selected.key,
+    groups,
+  };
+}
+
+/**
+ * Retrieves detailed return transactions matching date, staff, customer/category/product,
+ * and refund method filters for inclusion in the analytical sales report.
+ *
+ * @param {Object} filters - Sales report filter criteria.
+ * @param {string} timeZone - Configured store time zone.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} [trxOrDb] - Knex client or transaction.
+ * @returns {Promise<Array<Object>>} List of return header rows.
+ */
+export async function fetchSalesReportReturns(filters, timeZone, trxOrDb) {
+  const db = trxOrDb || requireDatabase();
+
+  const query = db('sale_returns as sr')
+    .join('sales as s', 's.id', 'sr.sale_id')
+    .leftJoin('customers as c', 'c.id', 's.customer_id')
+    .join('users as u', 'u.id', 'sr.user_id');
+
+  applyDateRange(query, 'sr.returned_at', filters, timeZone);
+
+  if (filters.user_id) {
+    query.where('sr.user_id', filters.user_id);
+  }
+
+  if (filters.payment_method) {
+    query.where('sr.refund_method', filters.payment_method);
+  }
+
+  if (filters.category_id || filters.product_id) {
+    query.whereExists((subquery) => {
+      subquery
+        .select(1)
+        .from('sale_return_items as sri')
+        .join('sale_items as si', 'si.id', 'sri.sale_item_id')
+        .join('products as p', 'p.id', 'si.product_id')
+        .whereRaw('sri.sale_return_id = sr.id');
+
+      if (filters.category_id) {
+        subquery.where('p.category_id', filters.category_id);
+      }
+
+      if (filters.product_id) {
+        subquery.where('si.product_id', filters.product_id);
+      }
+    });
+  }
+
+  return query
+    .select(
+      'sr.return_no',
+      's.sale_no',
+      'sr.returned_at',
+      'sr.refund_amount',
+      'sr.refund_method',
+      'sr.reason',
+      'c.name as customer',
+      'u.full_name as staff'
+    )
+    .orderBy('sr.returned_at', 'desc')
+    .limit(1000);
 }
 
 /**

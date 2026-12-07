@@ -26,8 +26,9 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | **E12 — UAT & Delivery** | 500-item catalog, SUS evaluation, final FYP report | 8 | 8 / 8 | **Done** |
 | **E13 — Frontend Quality** | Composables, Vuetify primitives, API-only client, anti-slop | 26 | 26 / 26 | **Done** |
 | **E14 — Backend Integration** | Express API, migrations, CI testing, deployment | 18 | 17 / 18 | **In Progress** |
-| **E15 — Security & Operations Audit** | Data safety, DB least privilege, backup recovery, production hardening, documentation accuracy | 14 | 14 / 14 | **Done** |
-| **Total** | **Full System Implementation Backlog** | **152** | **151 / 152** | **99% Complete** |
+| **E15 — Security & Operations Audit** | Data safety, DB least privilege, backup recovery, production hardening, documentation accuracy | 15 | 15 / 15 | **Done** |
+| **E16 — Product Images & Partial Returns** | Persistent product images (`sharp`, local/CI store, backup), partial returns/refunds, and single-currency VND (0-decimal) lock | 12 | 12 / 12 | **Done** |
+| **Total** | **Full System Implementation Backlog** | **165** | **164 / 165** | **99% Complete** |
 
 ---
 
@@ -291,3 +292,23 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | T-150 | Guard and validate restore schemas and SQL identifiers | M | Must | T-147, T-148 | NFR-05, NFR-10 | Done |
 | T-151 | Validate backup row shape and column identifiers before restore | M | Must | T-148 | NFR-10, NFR-11 | Done |
 | T-152 | Require authenticated backup snapshots during production restore | M | Must | T-149, T-151 | NFR-10, NFR-11 | Done |
+| T-161 | Apply append-only grants for return tables in the feature migration | M | Must | T-156 | SRS-RET-01, NFR-12 | Done |
+
+---
+
+## E16 — Product Images & Partial Returns (Phase 2.5 Scope Extension)
+
+| ID | Task | Size | Pri | Depends | Req | Status |
+|---|---|:---:|:---:|---|---|:---:|
+| T-153 | Product image migration, persistent local/CI adapter & backup sync | M | Should | T-019 | FR-029, SRS-IMG-01 to 03 | Done |
+| T-154 | Product image upload/delete API, magic-byte check & Sharp sanitization | L | Should | T-153 | SRS-IMG-01, 02, 05 | Done |
+| T-155 | Product image catalog/POS UI, fallback icons & Admin upload controls | M | Should | T-154 | SRS-IMG-04, 07, AC-044 to 047 | Done |
+| T-156 | Partial returns schema migration, append-only grants & backup sync | M | Should | T-030, T-130 | FR-030, SRS-RET-01, NFR-12 | Done |
+| T-157 | Partial returns & manual refund service (proration, restock/damaged, serials) | L | Should | T-156 | SRS-RET-02 to 10 | Done |
+| T-158 | Sales/reports/exports/customers net-of-returns aggregation updates | M | Should | T-157 | SRS-RET-11, 12 | Done |
+| T-159 | Partial return dialog, return history & refund receipt UI components | L | Should | T-157 | SRS-RET-02, 11, AC-048 to 053 | Done |
+| T-160 | Automated return concurrency/invariant tests & full living-docs sync | M | Should | T-155, T-159 | NFR-08, NFR-09, AC-044 to 053 | Done |
+| T-162 | Make database and image-asset restore failures consistent and recoverable | M | Must | T-153 | SRS-NFR-10 | Done |
+| T-163 | Preserve a recoverable product form state when image upload fails after product creation | S | Should | T-154, T-155 | SRS-IMG-01, 04 | Done |
+| T-164 | Match client refund estimate to server currency-precision rounding | M | Must | T-157, T-159 | SRS-RET-04, 08, 09 | Done |
+| T-165 | Lock single domestic currency to VND (0 decimals), update seeds, & reject fractional/currency writes | M | Must | T-157, T-159 | BSR §4.6, SRS-SET-01, AC-033 | Done |

@@ -19,6 +19,16 @@ const envSchema = z
     CORS_ORIGIN: z.string().url(),
     APP_DATABASE_URL: z.string().url().optional(),
     JWT_SECRET: z.string().min(32).optional(),
+    IMAGE_STORAGE_DRIVER: z.enum(['local', 'memory']).optional(),
+    PRODUCT_IMAGES_DIR: z.string().trim().min(1).default('./data/product-images'),
+  })
+  .transform((data) => {
+    const resolvedDriver =
+      data.IMAGE_STORAGE_DRIVER ?? (data.NODE_ENV === 'test' ? 'memory' : 'local');
+    return {
+      ...data,
+      IMAGE_STORAGE_DRIVER: resolvedDriver,
+    };
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {
@@ -34,6 +44,13 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           message: 'JWT_SECRET is required in production (must be at least 32 characters)',
           path: ['JWT_SECRET'],
+        });
+      }
+      if (data.IMAGE_STORAGE_DRIVER !== 'local') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'IMAGE_STORAGE_DRIVER must be "local" (backed by persistent storage) in production',
+          path: ['IMAGE_STORAGE_DRIVER'],
         });
       }
     }

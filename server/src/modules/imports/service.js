@@ -109,11 +109,11 @@ function parseNumber(value, column, options = {}) {
   }
 
   const text = clean(value);
-  const pattern = isMoney ? /^\d{1,10}(?:\.\d{1,2})?$/ : /^\d+$/;
+  const pattern = isMoney ? /^\d{1,10}(?:\.0{1,2})?$/ : /^\d+$/;
 
   if (!pattern.test(text)) {
     const formatDescription = isMoney
-      ? 'amount with up to 2 decimals'
+      ? 'whole-number VND amount (0 decimal places)'
       : 'whole number';
     throw new Error(`${column} must be a non-negative ${formatDescription}.`);
   }

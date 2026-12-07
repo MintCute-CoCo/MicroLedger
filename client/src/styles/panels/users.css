@@ -3,7 +3,7 @@
 .users-alert { margin-bottom: 18px; }
 .customer-warning { margin-bottom: 14px; }
 .users-card { overflow: hidden; }
-.user-name-cell { display: flex; align-items: center; gap: 9px; color: #354157; }
+.user-name-cell { display: flex; align-items: center; gap: 9px; color: #162033; }
 .user-status { display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize; }
-.user-status i { width: 6px; height: 6px; border-radius: 50%; background: #37a37d; }
-.user-status.status-inactive i { background: #c87d72; }
+.user-status i { width: 6px; height: 6px; border-radius: 50%; background: #1f7a4c; }
+.user-status.status-inactive i { background: #b91c1c; }

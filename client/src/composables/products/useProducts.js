@@ -120,6 +120,8 @@ export function useProducts() {
     saving: productForm.saving,
     fieldErrors: productForm.fieldErrors,
     draft: productForm.draft,
+    selectedImageFile: productForm.selectedImageFile,
+    imagePreviewUrl: productForm.imagePreviewUrl,
     activeCategoryOptions: productForm.activeCategoryOptions,
     productCategoryOptions: productForm.productCategoryOptions,
     openCreate: productForm.openCreate,
@@ -128,6 +130,8 @@ export function useProducts() {
     saveProduct: productForm.saveProduct,
     updateDraft: productForm.updateDraft,
     clearFieldError: productForm.clearFieldError,
+    selectImageFile: productForm.selectImageFile,
+    clearProductImage: productForm.clearProductImage,
 
     // Export
     exportFilteredProducts: exporter.exportFilteredProducts,

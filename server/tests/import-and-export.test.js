@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, closeKnex, getAdminToken, getStaffToken, createTestProduct } from './helpers.js';
+import { api, BASE_URL, closeKnex, getAdminToken, getStaffToken, createTestProduct } from './helpers.js';
 
 describe('F — Import and Export (AC-025 to AC-029)', () => {
   after(async () => {
@@ -40,7 +40,7 @@ describe('F — Import and Export (AC-025 to AC-029)', () => {
     const blob = new Blob([csvContent], { type: 'text/csv' });
     formData.append('file', blob, 'test-import.csv');
 
-    const previewRes = await fetch('http://localhost:3000/api/v1/imports/preview', {
+    const previewRes = await fetch(`${BASE_URL}/api/v1/imports/preview`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${adminToken}`,
@@ -95,7 +95,7 @@ describe('F — Import and Export (AC-025 to AC-029)', () => {
     const blob = new Blob([csvContent], { type: 'text/csv' });
     formData.append('file', blob, 'update-import.csv');
 
-    const previewRes = await fetch('http://localhost:3000/api/v1/imports/preview', {
+    const previewRes = await fetch(`${BASE_URL}/api/v1/imports/preview`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${adminToken}`,
@@ -153,7 +153,7 @@ describe('F — Import and Export (AC-025 to AC-029)', () => {
     const blob = new Blob([csvContent], { type: 'text/csv' });
     formData.append('file', blob, 'oversized.csv');
 
-    const previewRes = await fetch('http://localhost:3000/api/v1/imports/preview', {
+    const previewRes = await fetch(`${BASE_URL}/api/v1/imports/preview`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${adminToken}`,

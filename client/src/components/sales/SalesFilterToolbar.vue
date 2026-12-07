@@ -183,7 +183,7 @@ const emit = defineEmits([
           :model-value="props.minTotal"
           type="number"
           label="Min total"
-          placeholder="0.00"
+          placeholder="0"
           variant="outlined"
           density="compact"
           hide-details

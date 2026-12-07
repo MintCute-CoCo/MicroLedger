@@ -13,6 +13,7 @@ import {
   getStoreTodayDate,
   insertClaim,
   insertClaimStatusHistory,
+  isWarrantyReturned,
   updateClaim,
   writeClaimAudit,
 } from './repository.js';
@@ -275,6 +276,16 @@ export async function createClaim(actor, input) {
         409,
         'WARRANTY_VOIDED_SALE',
         'A warranty from a voided sale cannot be claimed.'
+      );
+    }
+
+    // 2b. Reject claim if the warranted unit(s) were returned
+    const alreadyReturned = await isWarrantyReturned(trx, warranty);
+    if (alreadyReturned) {
+      throw new HttpError(
+        409,
+        'WARRANTY_RETURNED',
+        'A warranty for returned goods cannot be claimed.'
       );
     }
 

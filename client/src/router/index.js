@@ -26,6 +26,7 @@ const routes = [
   { path: '/products', name: 'products', component: () => import('../views/ProductsView.vue'), meta: { requiresAuth: true, title: 'Products', icon: 'mdi-package-variant-closed' } },
   { path: '/inventory', name: 'inventory', component: () => import('../views/InventoryView.vue'), meta: { requiresAuth: true, title: 'Inventory', icon: 'mdi-archive-outline' } },
   { path: '/sales', name: 'sales', component: () => import('../views/SalesView.vue'), meta: { requiresAuth: true, title: 'Sales', icon: 'mdi-receipt-text-outline' } },
+  { path: '/returns', name: 'returns', component: () => import('../views/ReturnsView.vue'), meta: { requiresAuth: true, title: 'Returns & refunds', icon: 'mdi-keyboard-return' } },
   { path: '/customers', name: 'customers', component: () => import('../views/CustomersView.vue'), meta: { requiresAuth: true, title: 'Customers', icon: 'mdi-account-group-outline' } },
   { path: '/users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { requiresAuth: true, roles: ['admin'], title: 'Users', icon: 'mdi-account-cog-outline' } },
   { path: '/categories', name: 'categories', component: () => import('../views/CategoriesView.vue'), meta: { requiresAuth: true, roles: ['admin'], title: 'Categories', icon: 'mdi-shape-outline' } },

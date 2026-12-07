@@ -44,6 +44,18 @@ describe('B & C — Catalogue and Inventory (AC-007 to AC-015a)', () => {
     const adminToken = await getAdminToken();
     const cat = await createTestCategory(adminToken);
     const sku = `DEF_${Date.now()}`;
+    const badFractionRes = await api('/api/v1/products', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        sku: `FRAC_${Date.now()}`,
+        name: 'Fractional VND Product',
+        categoryId: cat.id,
+        sellingPrice: '99.50',
+      },
+    });
+    assert.equal(badFractionRes.status, 422);
+
     const createRes = await api('/api/v1/products', {
       method: 'POST',
       token: adminToken,
@@ -51,7 +63,7 @@ describe('B & C — Catalogue and Inventory (AC-007 to AC-015a)', () => {
         sku,
         name: 'Default Test Product',
         categoryId: cat.id,
-        sellingPrice: '99.50',
+        sellingPrice: '99000',
       },
     });
     assert.equal(createRes.status, 201);

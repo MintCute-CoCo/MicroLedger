@@ -30,6 +30,7 @@ import exportRoutes from './modules/exports/routes.js';
 import supplierRoutes from './modules/suppliers/routes.js';
 import warrantyRoutes from './modules/warranties/routes.js';
 import claimRoutes from './modules/claims/routes.js';
+import returnsRoutes from './modules/returns/routes.js';
 
 export const app = express();
 
@@ -88,6 +89,7 @@ app.use('/api/v1/exports', exportRoutes);
 app.use('/api/v1/suppliers',supplierRoutes);
 app.use('/api/v1/warranties',warrantyRoutes);
 app.use('/api/v1/claims',claimRoutes);
+app.use('/api/v1/returns', returnsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

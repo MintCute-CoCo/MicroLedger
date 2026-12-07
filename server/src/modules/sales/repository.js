@@ -189,14 +189,28 @@ export function insertSaleItemSerials(trx, serials) {
 }
 
 /**
- * Inserts active warranty records generated from a completed sale.
+ * Inserts active warranty records generated from a completed sale, calculating
+ * expiry dates in SQL from `start_date` and `warranty_months`.
  *
  * @param {import('knex').Knex.Transaction} trx - Active database transaction client.
- * @param {Array<Object>} warranties - Warranty records to insert.
+ * @param {Array<Object>} warranties - Plain warranty payloads containing `warranty_months`.
  * @returns {Promise<void>}
  */
 export function insertSaleWarranties(trx, warranties) {
-  return trx('warranties').insert(warranties);
+  const rowsToInsert = warranties.map((entry) => ({
+    sale_item_id: entry.sale_item_id,
+    product_id: entry.product_id,
+    customer_id: entry.customer_id,
+    serial_no: entry.serial_no,
+    start_date: entry.start_date,
+    expiry_date: trx.raw("?::date + (?::text || ' months')::interval", [
+      entry.start_date,
+      entry.warranty_months,
+    ]),
+    source: entry.source,
+  }));
+
+  return trx('warranties').insert(rowsToInsert);
 }
 
 /**
@@ -213,6 +227,64 @@ export function findActiveWarrantyClaimForSaleItems(trx, saleItemIds) {
     .whereIn('w.sale_item_id', saleItemIds)
     .whereNot('wc.status', 'Cancelled')
     .first('wc.id');
+}
+
+/**
+ * Checks whether any partial return records already exist for a sale.
+ * Used to block whole-sale voiding after a partial return has occurred.
+ *
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} trxOrDb - DB client or transaction.
+ * @param {number|string} saleId - Sale primary key ID.
+ * @returns {Promise<{ id: number|string }|undefined>} First return row if present.
+ */
+export function findExistingReturnForSale(trxOrDb, saleId) {
+  const db = trxOrDb || requireDatabase();
+  return db('sale_returns').where({ sale_id: saleId }).first('id');
+}
+
+/**
+ * Retrieves all sale_item_serials for a sale's items along with whether each serial was returned.
+ *
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} trxOrDb - DB client or transaction.
+ * @param {Array<number|string>} saleItemIds - Array of sale item IDs.
+ * @returns {Promise<Array<Object>>} Serial records with `returned` boolean flag.
+ */
+export function findSaleItemSerialsWithReturnStatus(trxOrDb, saleItemIds) {
+  if (!saleItemIds.length) {
+    return Promise.resolve([]);
+  }
+  const db = trxOrDb || requireDatabase();
+  return db('sale_item_serials as sis')
+    .leftJoin('sale_return_item_serials as sris', 'sris.sale_item_serial_id', 'sis.id')
+    .select(
+      'sis.id',
+      'sis.sale_item_id',
+      'sis.serial_no',
+      'sis.released_at',
+      db.raw('sris.id IS NOT NULL as returned')
+    )
+    .whereIn('sis.sale_item_id', saleItemIds)
+    .orderBy('sis.id', 'asc');
+}
+
+/**
+ * Retrieves return items summed per sale_item_id and return headers for a single sale.
+ *
+ * @param {import('knex').Knex|import('knex').Knex.Transaction} trxOrDb - DB client or transaction.
+ * @param {number|string} saleId - Sale primary key ID.
+ * @returns {Promise<Array<Object>>} Return items joined with return header fields.
+ */
+export function findSaleReturnBreakdown(trxOrDb, saleId) {
+  const db = trxOrDb || requireDatabase();
+  return db('sale_return_items as sri')
+    .join('sale_returns as sr', 'sr.id', 'sri.sale_return_id')
+    .where('sr.sale_id', saleId)
+    .select(
+      'sri.sale_item_id',
+      'sri.quantity',
+      'sri.refund_amount',
+      'sri.disposition'
+    );
 }
 
 /**
@@ -260,9 +332,11 @@ export function releaseSaleItemSerials(trx, saleItemIds) {
  */
 export function saleItems(trxOrDb, saleId) {
   const db = trxOrDb || requireDatabase();
-  return db('sale_items')
-    .where({ sale_id: saleId })
-    .orderBy('id', 'asc');
+  return db('sale_items as si')
+    .join('products as p', 'p.id', 'si.product_id')
+    .select('si.*', 'p.tracks_serial', 'p.warranty_months')
+    .where('si.sale_id', saleId)
+    .orderBy('si.id', 'asc');
 }
 
 /**
@@ -392,9 +466,17 @@ function applySaleFilters(query, filters) {
 export function salesListQuery(trxOrDb, filters) {
   const db = trxOrDb || requireDatabase();
 
+  const returnSummarySubquery = db('sale_returns')
+    .select('sale_id')
+    .sum('refund_amount as returned_total')
+    .count('id as return_count')
+    .groupBy('sale_id')
+    .as('rs');
+
   const query = db('sales as s')
     .leftJoin('customers as c', 'c.id', 's.customer_id')
     .join('users as u', 'u.id', 's.user_id')
+    .leftJoin(returnSummarySubquery, 'rs.sale_id', 's.id')
     .select(
       's.id',
       's.user_id',
@@ -407,7 +489,9 @@ export function salesListQuery(trxOrDb, filters) {
       's.status',
       's.customer_id',
       'c.name as customer_name',
-      'u.full_name as staff_name'
+      'u.full_name as staff_name',
+      db.raw('COALESCE(rs.returned_total, 0) as returned_total'),
+      db.raw('COALESCE(rs.return_count, 0)::int as return_count')
     );
 
   applySaleFilters(query, filters);

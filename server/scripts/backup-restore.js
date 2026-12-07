@@ -10,7 +10,7 @@
  * required for academic evaluation and final year project defense (SRS-NFR-10).
  *
  * BEHAVIOR:
- * - Dumps all 13 business tables in deterministic primary-key sort order.
+ * - Dumps all 19 business tables in deterministic primary-key sort order.
  * - Saves timestamped JSON snapshots into the local backups directory.
  * - Verifies restore readiness by cross-checking record counts against the live database.
  */
@@ -31,7 +31,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 const { Client } = pg;
 
 /**
- * Complete list of all 16 database tables included in the backup snapshot
+ * Complete list of all 19 database tables included in the backup snapshot
  * in topological foreign-key dependency order for safe restoration.
  */
 export const TABLES = [
@@ -48,6 +48,9 @@ export const TABLES = [
   'warranties',
   'warranty_claims',
   'claim_status_history',
+  'sale_returns',
+  'sale_return_items',
+  'sale_return_item_serials',
   'audit_logs',
   'import_logs',
   'refresh_tokens',
@@ -93,11 +96,13 @@ export async function pruneOldBackups(outputDir = './backups', maxRetentionDays 
     let prunedCount = 0;
 
     for (const file of files) {
-      if (file.startsWith('backup_') && file.endsWith('.json')) {
+      const isSnapshotJson = file.startsWith('backup_') && file.endsWith('.json');
+      const isImageArchiveDir = file.startsWith('backup_') && file.endsWith('_images');
+      if (isSnapshotJson || isImageArchiveDir) {
         const filePath = path.join(outputDir, file);
         const stats = await fs.stat(filePath);
         if (now - stats.mtimeMs > maxAgeMs) {
-          await fs.unlink(filePath);
+          await fs.rm(filePath, { recursive: true, force: true });
           prunedCount++;
         }
       }
@@ -106,6 +111,188 @@ export async function pruneOldBackups(outputDir = './backups', maxRetentionDays 
   } catch (err) {
     if (err.code === 'ENOENT') return 0;
     throw err;
+  }
+}
+
+/**
+ * Copies stored WebP files from the persistent `PRODUCT_IMAGES_DIR` directory
+ * into a companion backup directory alongside the database JSON snapshot.
+ *
+ * @param {string} imagesSourceDir - Active product images data directory.
+ * @param {string} archiveDir - Destination image archive directory for this backup.
+ * @returns {Promise<number>} Number of backed-up image asset files.
+ */
+async function backupProductImagesDirectory(imagesSourceDir, archiveDir) {
+  try {
+    const entries = await fs.readdir(imagesSourceDir, { withFileTypes: true });
+    const webpFiles = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.webp'));
+    if (webpFiles.length === 0) {
+      return 0;
+    }
+
+    await fs.mkdir(archiveDir, { recursive: true, mode: 0o700 });
+    for (const fileEntry of webpFiles) {
+      const srcPath = path.join(imagesSourceDir, fileEntry.name);
+      const dstPath = path.join(archiveDir, fileEntry.name);
+      await fs.copyFile(srcPath, dstPath);
+      await fs.chmod(dstPath, 0o600).catch(() => {});
+    }
+    return webpFiles.length;
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return 0;
+    }
+    throw err;
+  }
+}
+
+/**
+ * Validates and stages backed-up `.webp` product image assets into a temporary sibling directory
+ * before any database restore mutations begin.
+ *
+ * @param {string} backupFilePath - Path to backup JSON file.
+ * @param {string} imagesTargetDir - Active persistent product images directory.
+ * @param {number|undefined} expectedCount - Optional asset count recorded in the snapshot.
+ * @returns {Promise<{stageDir: string|null, assetCount: number, targetDir: string}>} Staging descriptor.
+ */
+async function prepareStagedImageRestore(backupFilePath, imagesTargetDir, expectedCount) {
+  const archiveDir = backupFilePath.replace(/\.json$/i, '_images');
+  let entries;
+  try {
+    entries = await fs.readdir(archiveDir, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      if (Number(expectedCount || 0) > 0) {
+        throw new Error(
+          `Backup snapshot expects ${expectedCount} product image asset(s), but archive directory is missing: ${archiveDir}`
+        );
+      }
+      return { stageDir: null, assetCount: 0, targetDir: imagesTargetDir };
+    }
+    throw err;
+  }
+
+  const webpFiles = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.webp'));
+  if (Number(expectedCount || 0) > 0 && webpFiles.length < Number(expectedCount)) {
+    throw new Error(
+      `Product image archive incomplete: snapshot expects ${expectedCount} asset(s) but found ${webpFiles.length} in ${archiveDir}.`
+    );
+  }
+
+  if (webpFiles.length === 0) {
+    return { stageDir: null, assetCount: 0, targetDir: imagesTargetDir };
+  }
+
+  const targetParent = path.dirname(imagesTargetDir);
+  await fs.mkdir(targetParent, { recursive: true, mode: 0o750 });
+  const stageDir = path.join(targetParent, `.restore_stage_${Date.now()}_${process.pid}`);
+  await fs.mkdir(stageDir, { recursive: true, mode: 0o750 });
+
+  try {
+    for (const fileEntry of webpFiles) {
+      const srcPath = path.join(archiveDir, fileEntry.name);
+      const srcStat = await fs.stat(srcPath);
+      if (srcStat.size < 12) {
+        throw new Error(`Invalid product image asset '${fileEntry.name}': file is empty or truncated.`);
+      }
+
+      const handle = await fs.open(srcPath, 'r');
+      try {
+        const header = Buffer.alloc(12);
+        const { bytesRead } = await handle.read(header, 0, 12, 0);
+        const isWebp =
+          bytesRead === 12 &&
+          header.subarray(0, 4).toString('ascii') === 'RIFF' &&
+          header.subarray(8, 12).toString('ascii') === 'WEBP';
+        if (!isWebp) {
+          throw new Error(`Invalid product image asset '${fileEntry.name}': corrupted WebP header.`);
+        }
+      } finally {
+        await handle.close();
+      }
+
+      const stagedPath = path.join(stageDir, fileEntry.name);
+      await fs.copyFile(srcPath, stagedPath);
+      await fs.chmod(stagedPath, 0o640).catch(() => {});
+      const stagedStat = await fs.stat(stagedPath);
+      if (stagedStat.size !== srcStat.size) {
+        throw new Error(`Image staging verification failed for '${fileEntry.name}': byte size mismatch.`);
+      }
+    }
+
+    return { stageDir, assetCount: webpFiles.length, targetDir: imagesTargetDir };
+  } catch (err) {
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * Promotes pre-staged image assets into the active `PRODUCT_IMAGES_DIR`, preserving any existing
+ * directory in a temporary backup folder so an uncommitted DB error can cleanly revert both.
+ *
+ * @param {{stageDir: string|null, assetCount: number, targetDir: string}} staged - Pre-staged descriptor.
+ * @returns {Promise<{assetCount: number, previousBackupDir: string|null}>} Promotion result.
+ */
+async function promoteStagedImageRestore(staged) {
+  if (!staged || !staged.stageDir) {
+    return { assetCount: 0, previousBackupDir: null };
+  }
+
+  let previousBackupDir = null;
+  let existingTargetStat = null;
+  try {
+    existingTargetStat = await fs.stat(staged.targetDir);
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+
+  if (existingTargetStat) {
+    if (!existingTargetStat.isDirectory()) {
+      throw new Error(`Target product images path is not a directory: ${staged.targetDir}`);
+    }
+    previousBackupDir = `${staged.targetDir}.restore_prev_${Date.now()}_${process.pid}`;
+    await fs.rename(staged.targetDir, previousBackupDir);
+  }
+
+  try {
+    await fs.rename(staged.stageDir, staged.targetDir);
+  } catch (err) {
+    if (err.code === 'EXDEV') {
+      await fs.mkdir(staged.targetDir, { recursive: true, mode: 0o750 });
+      const files = await fs.readdir(staged.stageDir, { withFileTypes: true });
+      for (const fileEntry of files) {
+        if (!fileEntry.isFile()) continue;
+        await fs.copyFile(
+          path.join(staged.stageDir, fileEntry.name),
+          path.join(staged.targetDir, fileEntry.name)
+        );
+      }
+      await fs.rm(staged.stageDir, { recursive: true, force: true });
+    } else {
+      throw err;
+    }
+  }
+
+  return { assetCount: staged.assetCount, previousBackupDir };
+}
+
+/**
+ * Restores previous image directory when an uncommitted database restore fails.
+ *
+ * @param {{stageDir: string|null, targetDir: string}|null} staged - Staged image info.
+ * @param {string|null} previousBackupDir - Prior image directory backup path.
+ * @returns {Promise<void>} Resolves after cleanup/rollback attempt.
+ */
+async function rollbackStagedImageRestore(staged, previousBackupDir) {
+  if (previousBackupDir && staged?.targetDir) {
+    await fs.rm(staged.targetDir, { recursive: true, force: true }).catch(() => {});
+    await fs.rename(previousBackupDir, staged.targetDir).catch(() => {});
+  }
+  if (staged?.stageDir) {
+    await fs.rm(staged.stageDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -157,8 +344,13 @@ export async function runBackup(connectionString = process.env.DATABASE_URL, out
 
     const durationMs = Date.now() - startTime;
     await fs.mkdir(outputDir, { recursive: true, mode: 0o700 });
-    const filename = `backup_${Date.now()}.json`;
+    const stamp = Date.now();
+    const filename = `backup_${stamp}.json`;
     const filePath = path.join(outputDir, filename);
+    const imagesDir = path.resolve(process.env.PRODUCT_IMAGES_DIR || './data/product-images');
+    const imagesArchiveDir = path.join(outputDir, `backup_${stamp}_images`);
+    const imageAssetsCount = await backupProductImagesDirectory(imagesDir, imagesArchiveDir);
+    backupData.imageAssetsCount = imageAssetsCount;
 
     // Optional AES-256-GCM encryption if key is configured (mandatory in production)
     if (process.env.BACKUP_ENCRYPTION_KEY) {
@@ -187,6 +379,7 @@ export async function runBackup(connectionString = process.env.DATABASE_URL, out
       success: true,
       filePath,
       tableCount: TABLES.length,
+      imageAssetsCount,
       durationMs,
       timestamp: backupData.timestamp,
       checksum,
@@ -320,11 +513,19 @@ export async function restoreFromBackup(
     }
   }
 
+  const imagesDir = path.resolve(process.env.PRODUCT_IMAGES_DIR || './data/product-images');
+  const stagedImages =
+    targetSchema === 'public'
+      ? await prepareStagedImageRestore(backupFilePath, imagesDir, backupData.imageAssetsCount)
+      : null;
+
   const client = new Client({ connectionString });
   await client.connect();
 
   const startTime = Date.now();
   let totalRows = 0;
+  let dbCommitted = false;
+  let promotedImages = null;
 
   try {
     await client.query('BEGIN');
@@ -437,6 +638,14 @@ export async function restoreFromBackup(
       }
     }
 
+    // Promote pre-staged product images BEFORE non-transactional sequence setval() calls
+    // so an image failure triggers a clean DB rollback without leaving sequences reset (T-162).
+    let imageAssetsRestored = 0;
+    if (targetSchema === 'public' && stagedImages?.stageDir) {
+      promotedImages = await promoteStagedImageRestore(stagedImages);
+      imageAssetsRestored = promotedImages.assetCount;
+    }
+
     // Reset business sequences to MAX existing value + 1 so subsequent inserts do not collide
     if (targetSchema === 'public') {
       const maxSaleRes = await client.query(`
@@ -458,21 +667,49 @@ export async function restoreFromBackup(
         `SELECT setval('claim_no_seq', GREATEST($1::bigint, 1), $1 > 0)`,
         [maxClaimVal]
       );
+
+      const maxReturnRes = await client.query(`
+        SELECT COALESCE(MAX(NULLIF(regexp_replace(return_no, '\\D', '', 'g'), '')::bigint), 0) as max_val
+        FROM "sale_returns"
+      `);
+      const maxReturnVal = Number(maxReturnRes.rows[0]?.max_val || 0);
+      await client.query(
+        `SELECT setval('sale_return_no_seq', GREATEST($1::bigint, 1), $1 > 0)`,
+        [maxReturnVal]
+      );
     }
 
     await client.query('COMMIT');
+    dbCommitted = true;
+
+    if (promotedImages?.previousBackupDir) {
+      await fs.rm(promotedImages.previousBackupDir, { recursive: true, force: true }).catch(() => {});
+    }
+    if (stagedImages?.stageDir) {
+      await fs.rm(stagedImages.stageDir, { recursive: true, force: true }).catch(() => {});
+    }
 
     const durationMs = Date.now() - startTime;
     return {
       success: true,
       tablesRestored: TABLES.length,
       totalRows,
+      imageAssetsRestored,
       durationMs,
     };
   } catch (err) {
-    await client.query('ROLLBACK');
-    throw err;
+    if (!dbCommitted) {
+      await client.query('ROLLBACK').catch(() => {});
+      await rollbackStagedImageRestore(stagedImages, promotedImages?.previousBackupDir).catch(() => {});
+      throw err;
+    }
+    throw new Error(
+      `Database restore already committed and was NOT rolled back, but post-commit image cleanup failed: ${err.message}`
+    );
   } finally {
+    if (!dbCommitted && stagedImages?.stageDir) {
+      await fs.rm(stagedImages.stageDir, { recursive: true, force: true }).catch(() => {});
+    }
     await client.end();
   }
 }

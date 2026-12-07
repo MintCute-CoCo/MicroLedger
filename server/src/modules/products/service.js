@@ -1,4 +1,13 @@
+import crypto from 'node:crypto';
 import { HttpError } from '../../utils/http-error.js';
+import {
+  buildProductImageUrl,
+  deleteProductImageBinary,
+  readProductImageBinary,
+  SAFE_IMAGE_KEY_REGEX,
+  sanitizeAndEncodeProductImage,
+  saveProductImageBinary,
+} from './image-storage.js';
 import {
   countProductsQuery,
   findCategory,
@@ -21,6 +30,8 @@ import {
  * @returns {Object} Cleaned, formatted product object.
  */
 function publicProduct(row, role) {
+  const imageUrl = row.image_key ? buildProductImageUrl(row.image_key) : null;
+
   const product = {
     id: String(row.id),
     sku: row.sku,
@@ -33,6 +44,8 @@ function publicProduct(row, role) {
     reorderLevel: row.reorder_level,
     warrantyMonths: row.warranty_months,
     tracksSerial: row.tracks_serial,
+    imageUrl,
+    imageUpdatedAt: row.image_updated_at ?? null,
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -345,4 +358,131 @@ export async function updateProduct(user, id, changes) {
   } catch (error) {
     mapProductError(error);
   }
+}
+
+/**
+ * Validates, sanitizes, and persists a product image upload, replacing any previous asset
+ * cleanly after transaction commit and recording an audit trail entry (Admin only).
+ *
+ * @param {Object} user - Authenticated administrator uploading the image.
+ * @param {number|string} id - Product primary key.
+ * @param {Buffer} rawBuffer - Uploaded binary file buffer.
+ * @returns {Promise<Object>} Updated product details including the new `imageUrl`.
+ * @throws {HttpError} 404 if product not found, 415/413 if image fails validation.
+ */
+export async function uploadProductImage(user, id, rawBuffer) {
+  // Pre-flight verify product exists before processing heavy image buffers
+  const existingPrecheck = await selectProduct(null, id);
+  if (!existingPrecheck) {
+    throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+  }
+
+  // Validate magic bytes, pixel dimensions, strip metadata, and convert to WebP
+  const processed = await sanitizeAndEncodeProductImage(rawBuffer);
+  const newImageKey = `prod_${id}_${crypto.randomUUID()}.webp`;
+
+  // Save new asset before updating DB pointer; if DB transaction fails, delete new asset
+  await saveProductImageBinary(newImageKey, processed.buffer);
+
+  let previousImageKey = null;
+  let updatedProduct;
+
+  try {
+    updatedProduct = await runInTransaction(async (trx) => {
+      const current = await selectProduct(trx, id, true);
+      if (!current) {
+        throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+      }
+
+      previousImageKey = current.image_key ?? null;
+
+      await updateProductRow(trx, id, {
+        image_key: newImageKey,
+        image_updated_at: trx.fn.now(),
+      });
+
+      await insertProductAudit(trx, user.id, id, 'product.image_updated', {
+        sku: current.sku,
+        replaced: Boolean(previousImageKey),
+        size_bytes: processed.size,
+        width: processed.width,
+        height: processed.height,
+      });
+
+      const refreshedRow = await selectProduct(trx, id);
+      return publicProduct(refreshedRow, user.role);
+    });
+  } catch (error) {
+    await deleteProductImageBinary(newImageKey);
+    throw error;
+  }
+
+  // Clean up previous image asset only after the new pointer commits cleanly
+  if (previousImageKey && previousImageKey !== newImageKey) {
+    await deleteProductImageBinary(previousImageKey);
+  }
+
+  return updatedProduct;
+}
+
+/**
+ * Removes the image attached to a product, recording an audit log entry
+ * and deleting the stored asset after database commit (Admin only).
+ *
+ * @param {Object} user - Authenticated administrator removing the image.
+ * @param {number|string} id - Product primary key.
+ * @returns {Promise<Object>} Updated product details with `imageUrl: null`.
+ * @throws {HttpError} 404 if product not found.
+ */
+export async function removeProductImage(user, id) {
+  let previousImageKey = null;
+
+  const updatedProduct = await runInTransaction(async (trx) => {
+    const current = await selectProduct(trx, id, true);
+    if (!current) {
+      throw new HttpError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
+    }
+
+    previousImageKey = current.image_key ?? null;
+
+    if (previousImageKey) {
+      await updateProductRow(trx, id, {
+        image_key: null,
+        image_updated_at: null,
+      });
+
+      await insertProductAudit(trx, user.id, id, 'product.image_removed', {
+        sku: current.sku,
+      });
+    }
+
+    const refreshedRow = await selectProduct(trx, id);
+    return publicProduct(refreshedRow, user.role);
+  });
+
+  if (previousImageKey) {
+    await deleteProductImageBinary(previousImageKey);
+  }
+
+  return updatedProduct;
+}
+
+/**
+ * Reads raw sanitized WebP bytes for a stored product image key.
+ *
+ * @param {string} imageKey - Safe image key ending in `.webp`.
+ * @returns {Promise<Buffer>} Stored WebP bytes.
+ * @throws {HttpError} 404 NOT_FOUND if key is malformed or asset does not exist.
+ */
+export async function getProductImageAsset(imageKey) {
+  if (typeof imageKey !== 'string' || !SAFE_IMAGE_KEY_REGEX.test(imageKey)) {
+    throw new HttpError(404, 'NOT_FOUND', 'Product image not found.');
+  }
+
+  const binary = await readProductImageBinary(imageKey);
+  if (!binary) {
+    throw new HttpError(404, 'NOT_FOUND', 'Product image not found.');
+  }
+
+  return binary;
 }

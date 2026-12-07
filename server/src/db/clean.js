@@ -32,6 +32,9 @@ async function clean() {
         claim_status_history,
         warranty_claims,
         warranties,
+        sale_return_item_serials,
+        sale_return_items,
+        sale_returns,
         sale_item_serials,
         sale_items,
         sales,
@@ -49,11 +52,12 @@ async function clean() {
     // Reset business sequences
     await db.raw(`ALTER SEQUENCE IF EXISTS sale_no_seq RESTART WITH 1;`);
     await db.raw(`ALTER SEQUENCE IF EXISTS claim_no_seq RESTART WITH 1;`);
+    await db.raw(`ALTER SEQUENCE IF EXISTS sale_return_no_seq RESTART WITH 1;`);
 
-    // Reset store settings to standard defaults
+    // Reset store settings to fixed VND (0 decimals) defaults
     await db('settings').where({ key: 'time_zone' }).update({ value: JSON.stringify('UTC') });
-    await db('settings').where({ key: 'currency_code' }).update({ value: JSON.stringify('USD') });
-    await db('settings').where({ key: 'currency_decimals' }).update({ value: 2 });
+    await db('settings').where({ key: 'currency_code' }).update({ value: JSON.stringify('VND') });
+    await db('settings').where({ key: 'currency_decimals' }).update({ value: 0 });
 
     console.log('✅ Clean complete: Products, sales, ledger, claims, customers, and audit logs wiped.');
     console.log('ℹ️ Admin and Staff accounts in `users` are preserved; store `settings` are reset to defaults.');

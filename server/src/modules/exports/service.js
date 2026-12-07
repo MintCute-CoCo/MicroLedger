@@ -5,6 +5,7 @@ import { inventoryReport, salesReport, warrantyReport } from '../reports/service
 import {
   fetchClaimsExportRows,
   fetchProductsExportRows,
+  fetchReturnsExportRows,
   fetchSalesExportRows,
   findStoreTimeZone,
   writeExportAudit,
@@ -99,6 +100,9 @@ async function getExportRows(type, query, db) {
   } else if (type === 'claims') {
     const timeZone = await findStoreTimeZone(db);
     rows = await fetchClaimsExportRows(db, query, timeZone);
+  } else if (type === 'returns') {
+    const timeZone = await findStoreTimeZone(db);
+    rows = await fetchReturnsExportRows(db, query, timeZone);
   } else {
     throw new HttpError(
       404,
@@ -166,7 +170,22 @@ export async function buildExport(user, type, query) {
       'subtotal',
       'discount_amount',
       'total',
+      'returned_total',
+      'net_total',
+      'return_status',
       'status',
+    ];
+  } else if (type === 'returns') {
+    headers = [
+      'return_no',
+      'sale_no',
+      'returned_at',
+      'customer',
+      'staff',
+      'refund_method',
+      'refund_amount',
+      'refund_reference',
+      'reason',
     ];
   } else if (type === 'claims') {
     headers = [
@@ -194,6 +213,7 @@ export async function buildExport(user, type, query) {
       'stock_qty',
       'reorder_level',
       'status',
+      'has_image',
     ];
   }
 
@@ -275,6 +295,7 @@ function formatReportSheets(name, data) {
         quantity: row.quantity,
         subtotal: row.subtotal,
         discount: row.discount,
+        refunds: row.refunds ?? '0.00',
         total: row.total,
       };
       return formattedRow;
@@ -283,8 +304,22 @@ function formatReportSheets(name, data) {
     const sheets = [
       {
         name: 'Sales',
-        columns: ['group', 'quantity', 'subtotal', 'discount', 'total'],
+        columns: ['group', 'quantity', 'subtotal', 'discount', 'refunds', 'total'],
         rows: salesGroupRows,
+      },
+      {
+        name: 'Returns',
+        columns: [
+          'return_no',
+          'sale_no',
+          'returned_at',
+          'customer',
+          'staff',
+          'refund_method',
+          'refund_amount',
+          'reason',
+        ],
+        rows: data.returns ?? [],
       },
       {
         name: 'Voided',

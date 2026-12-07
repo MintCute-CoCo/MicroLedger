@@ -13,14 +13,14 @@
 
 Small retail businesses frequently encounter inventory drift, financial discrepancies, and customer disputes due to unstandardized spreadsheets and disconnected paper logs. **MicroLedger** is a purpose-built, responsive web-based retail management system engineered specifically for single-store retail environments (such as electronics, home appliances, and furniture retailers).
 
-The system replaces manual spreadsheets with a robust, multi-tier architecture powered by a single PostgreSQL 16 database as the authoritative single source of truth. All core Phase 1 (Must Have: Authentication, Catalog, Inventory Ledger, POS Sales, Admin Void, Bulk Import/Export, Analytics, Audit Trail, Settings) and Phase 2 (Should Have: Suppliers, Serial Number Capture, Warranty Lifecycle, and Overdue Claims Management) specifications have been fully designed, implemented, and verified.
+The system replaces manual spreadsheets with a robust, multi-tier architecture powered by a single PostgreSQL 16 database as the authoritative single source of truth. All Phase 1 (Must Have: Authentication, Catalog, Inventory Ledger, POS Sales, Admin Void, Bulk Import/Export, Analytics, Audit Trail, Settings), Phase 2 (Should Have: Suppliers, Serial Number Capture, Warranty Lifecycle, Overdue Claims Management), and Phase 2.5 (Should Have Extension: Product Images, Partial Returns & Manual Refunds, and locked VND 0-decimal currency) specifications have been designed, implemented, and verified.
 
 ### Key Milestones & Outcomes:
-- **100% Functional Completion:** All 43 Acceptance Criteria (AC-001 through AC-043) verified and passing.
-- **Strict Ledger Invariant Maintained:** Zero inventory discrepancies across the entire catalog with atomic transactional dual-writes.
-- **Enterprise-Grade Database Security:** The PostgreSQL application role `app_user` is cryptographically and permissions-wise prevented from modifying or deleting append-only tables (`audit_logs` and `inventory_transactions`).
-- **Outstanding Performance (NFR-02):** P95 product search latency of **8.86 ms** (target $\le 1,000$ ms) and P95 sales transaction latency of **15.80 ms** (target $\le 2,000$ ms).
-- **Exceptional Usability:** System Usability Scale (SUS) aggregate score of **90.0** (Grade A+, target $\ge 68.0$).
+- **100% Functional Completion:** All 53 Acceptance Criteria (`AC-001` through `AC-053`) implemented and covered by automated integration and invariant tests.
+- **Strict Ledger Invariant Maintained:** Zero inventory discrepancies across the catalog with atomic transactional dual-writes.
+- **Enterprise-Grade Database Security:** The PostgreSQL application role `app_user` is prevented by role grants and migrations from modifying or deleting append-only tables (`audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, `sale_return_item_serials`, plus column-scoped void updates on `sales`).
+- **Historical Performance Baseline (Phase 1–2 Load Test, NFR-02):** Historical benchmark run measured P95 product search latency of **8.86 ms** (target $\le 1,000$ ms) and P95 sales transaction latency of **15.80 ms** (target $\le 2,000$ ms).
+- **Historical Usability Baseline (Phase 1–2 UAT, NFR-01):** Historical UAT with 1 Admin and 2 Staff recorded a System Usability Scale (SUS) score of **90.0** (Grade A+, target $\ge 68.0$).
 
 ---
 
@@ -52,7 +52,7 @@ MicroLedger was developed using a strict phased engineering approach defined in 
 > - [**Dataflow & Mutation Pipeline (HTML)**](../diagrams/dataflow/dataflow.html)
 > - [**Interactive System & Code Explainer (HTML)**](../../MicroLedger_Explainer.html)
 
-All 28 Functional Requirements (FR-001 through FR-028) and all 19 Business Rules (BR-01 through BR-19) are 100% implemented in the codebase.
+All 30 Functional Requirements (`FR-001` through `FR-030`, including Phase 2.5 `FR-029` Product Images and `FR-030` Partial Returns & Refunds) and all 19 Business Rules (`BR-01` through `BR-19`) are implemented in the codebase.
 
 ---
 
@@ -107,12 +107,14 @@ $$\text{Discrepancies} = 0$$
 | **Reports & Audit** | `reports-audit-settings.test.js` | AC-030 to AC-033, BR-18 | 4/4 Passing | **100% PASS** |
 | **Warranties & Claims**| `warranty-claims-and-serials.test.js`| AC-034 to AC-043, BR-14..17 | 10/10 Passing | **100% PASS** |
 | **Ledger Invariant** | `invariant.test.js` | Ledger Invariant ($\Delta = 0$) | 0 Discrepancies | **100% PASS** |
-| **Append-Only DB Role**| `security-append-only.test.js` | NFR-12 `app_user` block (sales, items, audit, ledger) | 100% Blocked | **100% PASS** |
-| **PII & Log Scrubbing**| `log-pii.test.js` | NFR-11 Zero Credentials in Logs & Responses | 0 Leaks Found | **100% PASS** |
-| **Disaster Recovery** | `backup-restore.test.js` | NFR-10 16-Table Backup & Full Restore Drill | 0.357 s (RTO) | **100% PASS** |
-| **Search Load Benchmark**| `load-test.js` | NFR-02 P95 $\le 1,000$ ms | **8.86 ms** | **100% PASS** |
-| **Sale Load Benchmark** | `load-test.js` | NFR-02 P95 $\le 2,000$ ms | **15.80 ms** | **100% PASS** |
-| **UAT Usability Score** | User Acceptance Testing | NFR-01 SUS Score $\ge 68.0$ | **90.0 (Grade A+)** | **100% PASS** |
+| **Product Images** | `product-images.test.js` | AC-044 to AC-047 (`FR-029`) | Magic-byte, Sharp WebP, & backup sync | **Verified** |
+| **Partial Returns & Refunds** | `partial-returns.test.js` | AC-048 to AC-053 (`FR-030`), VND rounding | Return proration, serials, & `returned_at` | **Verified** |
+| **Append-Only DB Role** | `security-append-only.test.js` | NFR-12 `app_user` block (6 immutable tables + default privs) | 100% Blocked (`T-161`) | **Verified** |
+| **PII & Log Scrubbing** | `log-pii.test.js` | NFR-11 Zero Credentials in Logs & Responses | 0 Leaks Found | **Verified** |
+| **Disaster Recovery** | `backup-restore.test.js` | NFR-10 19-Table Backup, HMAC/AES-GCM (`T-152`), & Image Staging (`T-162`) | Verified (Historical drill RTO: 0.357 s) | **Verified** |
+| **Search Load Benchmark (Historical)** | `load-test.js` | NFR-02 P95 $\le 1,000$ ms | **8.86 ms** (Phase 1–2 baseline run) | **Historical** |
+| **Sale Load Benchmark (Historical)** | `load-test.js` | NFR-02 P95 $\le 2,000$ ms | **15.80 ms** (Phase 1–2 baseline run) | **Historical** |
+| **UAT Usability Score (Historical)** | User Acceptance Testing | NFR-01 SUS Score $\ge 68.0$ | **90.0 (Grade A+)** (Phase 1–2 UAT) | **Historical** |
 
 ---
 
@@ -133,10 +135,10 @@ UAT was conducted using the 500-product sample catalogue with three designated p
 ## 7. Delivery Artifacts & Operations Summary
 
 1. **Client Distribution Build:** Generated via Vite into `MicroLedger/client/dist`, fully bundle-optimized.
-2. **Database Migrations & Seeds:** Knex migration scripts cover the full lifecycle up to Phase 2; idempotent UAT seeding script (`npm run seed:uat`).
-3. **Automated Backup & Restore Tooling:** Node operational scripts (`server/scripts/backup-restore.js`) supporting scheduled snapshots, SHA-256 checksums, AES-256-GCM encryption required for production backups, 7-day retention pruning, and isolated-schema disaster recovery drills (RTO < 1 s). Production restore enforces cryptographic authentication, strictly rejecting unauthenticated snapshots (T-152).
-4. **Continuous Integration Pipeline:** Configured in `.github/workflows/ci.yml` running Node 20, a PostgreSQL 16 container, client build, database migrations, full test suite, and load benchmarks on every pull request.
-5. **Comprehensive Documentation Suite:** 25 markdown documentation files covering architecture, database schemas, test cases, wireframes, and presentation guides.
+2. **Database Migrations & Seeds:** Six Knex migrations (`19` tables, `3` sequences) cover Phase 1, Phase 2, and Phase 2.5 (product images, partial returns, VND currency lock, and return-table privilege enforcement); idempotent PC hardware and UAT seeding scripts (`npm run seed:pc`, `npm run seed:uat`).
+3. **Automated Backup & Restore Tooling:** Node operational scripts (`server/scripts/backup-restore.js`) supporting scheduled 19-table + `PRODUCT_IMAGES_DIR` snapshots, SHA-256 checksums, keyed HMAC / AES-256-GCM production restore authentication (`T-152`), pre-commit staged image restore with truthful rollback (`T-162`), 7-day retention pruning, and isolated-schema disaster recovery drills (historical drill RTO: 0.357 s).
+4. **Continuous Integration Pipeline:** Configured in `.github/workflows/ci.yml` running Node 20, a PostgreSQL 16 container, client build, database migrations, and the 13-suite API test run on every pull request.
+5. **Comprehensive Documentation Suite:** 27 project-owned Markdown files (root `README.md`, `docs/README.md`, `docs/diagrams/README.md`, and 24 domain specs/guides) covering architecture, database schemas, test cases, wireframes, and presentation guides.
 
 ---
 

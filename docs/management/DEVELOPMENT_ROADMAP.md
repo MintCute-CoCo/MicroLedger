@@ -24,7 +24,8 @@
 | S6 | 12–13 | Low-stock alert, suppliers, warranty records, claims create and transitions | E9, E10 (part) |
 | S7 | 14–15 | Return tracking and overdue, serial numbers, advanced filtering, warranty report | E10, E11 |
 | S8 (Polish) | 16 | Frontend decomposition, API-only data flow, anti-slop audit, Vuetify table refactoring | E13 |
-| S9 (Integration) | 17 | Backend Express integration, CI PostgreSQL workflow, load benchmarks | E14 |
+| S9 (Integration) | 17 | Backend Express integration, CI PostgreSQL workflow, load benchmarks | E14, E15 |
+| S10 (Extension) | 18 | Product images (persistent data dir + CI memory store) and partial returns/refunds | E16 |
 | UAT | 17 | UAT with at least 1 Admin and 2 Staff over 500-item catalog, SUS evaluation | E12 |
 | Final | 18 | Final fixes, living documentation sync, committee demo rehearsal | E12 |
 
@@ -48,13 +49,14 @@
 - Completed frontend rule alignment: report calculations and view state now live in composables, product icons remain retail-neutral, and date formatting follows the store timezone (T-136).
 - Completed POS checkout and sales register component decomposition into focused sub-components (T-137).
 - Addressed all backend findings: guarded destructive scripts (`clean.js`, `reset.js`; T-129); enforced immutable grants on runtime role for `sales`, `sale_items`, `audit_logs`, `inventory_transactions` (T-130); verified 16-table backup, true restore drill, and 7-day retention (T-065, T-131); added OWASP security headers and fail-closed env validation (T-132); resolved uuid vulnerability advisory (T-133); corrected documentation claims in README, UAT script, and final report (T-134).
-- Closed the restore schema and row validation follow-ups (T-150, T-151), plus rate-limit, CSV row-cap, restore guard, snapshot integrity, and backup encryption controls (T-145–T-149). Enforced authenticated production snapshot verification rejecting unkeyed plaintext backups (T-152).
+- Closed all remaining security, migration, restore, and form-recovery follow-ups (`T-145–T-152`, `T-161–T-163`): enforced HMAC/AES-GCM production restore authentication (`T-152`), migration-time append-only grants and default-privilege safety on return tables (`T-161`), pre-flight staged product-image restore with truthful rollback (`T-162`), and product-create/image-upload retry preservation (`T-163`).
+- Locked single domestic currency to `VND` with `0` decimal places (`BSR.md` §4.6, `SRS-SET-01`, `T-164`, `T-165`), updated Vietnam PC hardware & UAT seeds to whole-VND pricing, rejected fractional VND and currency/precision writes on the server, and aligned client partial-return estimate rounding (`floor` per unit, final-unit reconciliation) 1:1 with the API across 13 server test suites (`70` cases) plus 1 client unit test.
 
 ## 5. Dependencies (Resolved)
 
 - Real sample Excel files and PC hardware catalog (O-03) verified in S4 with import/export templates.
 - Container architecture, PostgreSQL 16 integration, and immutable DB grants (`app_user`) verified (T-130); HTTPS production deployment staged for committee presentation (T-099).
-- Daily backup, seven-day retention, and complete 16-table restore verified with sequence resets (T-065, T-131).
+- Daily backup, seven-day retention, and complete 19-table + product-image restore verified with sequence resets and pre-commit staging (`T-065`, `T-131`, `T-162`).
 - Currency (VND) and time zone (`Asia/Ho_Chi_Minh` via container `TZ`) (O-01, O-02) resolved for receipts and reports.
 - UAT participants (1 Admin, 2 Staff) (O-06) verified with SUS 90/100 score.
 ## 6. Risk buffer rules
@@ -62,6 +64,7 @@
 - If Phase 1 slips past week 11, drop Should items first (never Must). Phase 2 items are cut from the end: filtering, serials, then advanced reports.
 - Could Have items start only after the UAT gate is passed.
 - Any scope change follows the rule in `../foundation/SCOPE.md`.
+- **Approved Scope Extension (7 Dec 2026):** User approved promoting **Product Images** (`FR-029`, `SRS-IMG-01..06`) and **Partial Returns & Refunds** (`FR-030`, `SRS-RET-01..10`) to **Phase 2.5 (`Should`, Epic E16)**. Persistent local `PRODUCT_IMAGES_DIR` (with CI `memory` adapter and Render persistent storage), Admin-only `damaged` return disposition, and `returned_at` refund attribution in reports are locked. M4 Final Delivery (`T-099`, `T-128`) is scheduled after E16 completion.
 
 ## 7. Working rhythm
 

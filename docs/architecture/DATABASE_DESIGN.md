@@ -18,6 +18,12 @@ erDiagram
   products ||--o{ inventory_transactions : moves
   customers ||--o{ sales : buys
   sales ||--|{ sale_items : contains
+  sales ||--o{ sale_returns : has
+  users ||--o{ sale_returns : records
+  sale_returns ||--|{ sale_return_items : contains
+  sale_items ||--o{ sale_return_items : returned_in
+  sale_return_items ||--o{ sale_return_item_serials : covers
+  sale_item_serials ||--o| sale_return_item_serials : returned_as
   sale_items ||--o{ sale_item_serials : has
   sale_items ||--o{ warranties : creates
   products ||--o{ warranties : covers
@@ -38,7 +44,7 @@ erDiagram
 
 ## 2. Relational Schema (DDL)
 
-The schema consists of 16 tables and 2 dedicated sequences, organized across Phase 1 (Core) and Phase 2 (Warranty & Operations).
+The schema consists of 19 tables and 3 dedicated sequences (`sale_no_seq`, `claim_no_seq`, `sale_return_no_seq`), organized across Phase 1 (Core), Phase 2 (Warranty & Operations), and Phase 2.5 (Product Images, Partial Returns & VND Currency Lock).
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -92,6 +98,8 @@ CREATE TABLE products (
   reorder_level INT NOT NULL DEFAULT 5 CHECK (reorder_level >= 0),
   warranty_months INT NOT NULL DEFAULT 0 CHECK (warranty_months BETWEEN 0 AND 120),
   tracks_serial BOOLEAN NOT NULL DEFAULT FALSE,
+  image_key VARCHAR(255),
+  image_updated_at TIMESTAMPTZ,
   status VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -153,7 +161,7 @@ CREATE INDEX sale_items_product_idx ON sale_items (product_id);
 CREATE TABLE inventory_transactions (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   product_id BIGINT NOT NULL REFERENCES products(id),
-  type VARCHAR(15) NOT NULL CHECK (type IN ('opening','stock_in','adjustment','sale','void_reversal')),
+  type VARCHAR(15) NOT NULL CHECK (type IN ('opening','stock_in','adjustment','sale','void_reversal','return_restock')),
   quantity_change INT NOT NULL CHECK (quantity_change <> 0),
   balance_after INT NOT NULL CHECK (balance_after >= 0),
   reason VARCHAR(255),
@@ -195,7 +203,7 @@ CREATE INDEX audit_action_idx ON audit_logs (action);
 
 CREATE TABLE settings (key VARCHAR(50) PRIMARY KEY, value JSONB NOT NULL);
 INSERT INTO settings (key, value) VALUES
-  ('currency_code', '"USD"'), ('currency_decimals', '2'), ('time_zone', '"UTC"');
+  ('currency_code', '"VND"'), ('currency_decimals', '0'), ('time_zone', '"UTC"');
 
 -- =============================================================================
 -- Phase 2: Warranty & Operations Tables
@@ -273,6 +281,46 @@ CREATE TABLE claim_status_history (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX claim_history_claim_idx ON claim_status_history (claim_id);
+
+-- =============================================================================
+-- Phase 2.5 Scope Extension: Partial Returns & Refunds
+-- =============================================================================
+
+CREATE SEQUENCE sale_return_no_seq;
+CREATE TABLE sale_returns (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  return_no VARCHAR(20) NOT NULL UNIQUE DEFAULT ('R-' || lpad(nextval('sale_return_no_seq')::text, 6, '0')),
+  sale_id BIGINT NOT NULL REFERENCES sales(id),
+  idempotency_key VARCHAR(64) NOT NULL UNIQUE,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  returned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  refund_amount NUMERIC(12,2) NOT NULL CHECK (refund_amount >= 0),
+  refund_method VARCHAR(20) NOT NULL CHECK (refund_method IN ('cash','card','bank_transfer','other')),
+  refund_reference VARCHAR(100),
+  reason VARCHAR(255) NOT NULL,
+  notes TEXT
+);
+CREATE INDEX sale_returns_sale_idx ON sale_returns (sale_id, returned_at);
+CREATE INDEX sale_returns_returned_at_idx ON sale_returns (returned_at);
+
+CREATE TABLE sale_return_items (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  sale_return_id BIGINT NOT NULL REFERENCES sale_returns(id),
+  sale_item_id BIGINT NOT NULL REFERENCES sale_items(id),
+  product_id BIGINT NOT NULL REFERENCES products(id),
+  quantity INT NOT NULL CHECK (quantity > 0),
+  disposition VARCHAR(20) NOT NULL CHECK (disposition IN ('restock','damaged')),
+  refund_amount NUMERIC(12,2) NOT NULL CHECK (refund_amount >= 0)
+);
+CREATE INDEX sale_return_items_return_idx ON sale_return_items (sale_return_id);
+CREATE INDEX sale_return_items_sale_item_idx ON sale_return_items (sale_item_id);
+
+CREATE TABLE sale_return_item_serials (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  sale_return_item_id BIGINT NOT NULL REFERENCES sale_return_items(id),
+  sale_item_serial_id BIGINT NOT NULL UNIQUE REFERENCES sale_item_serials(id),
+  serial_no VARCHAR(100) NOT NULL
+);
 ```
 
 ---
@@ -285,7 +333,7 @@ To enforce cryptographic and access integrity, MicroLedger operates with two dis
    - Used exclusively for administrative operations: Knex migrations, table creation, and seed execution.
 2. **Restricted Application Role (`APP_DATABASE_URL` / `app_user`)**:
    - Used by the API server at runtime.
-   - `UPDATE` and `DELETE` privileges are explicitly revoked on `audit_logs` and `inventory_transactions`.
+   - `UPDATE` and `DELETE` privileges are explicitly revoked on `audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials`.
    - Sales records can only be updated to `status = 'voided'` through service-layer controls.
 
 The role setup is automated via `server/src/db/create-app-role.js` (`npm run db:role`):
@@ -298,7 +346,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_user;
 
 -- Append-only security revocation
-REVOKE UPDATE, DELETE ON audit_logs, inventory_transactions FROM app_user;
+REVOKE UPDATE, DELETE ON audit_logs, inventory_transactions, sale_items, sale_returns, sale_return_items, sale_return_item_serials FROM app_user;
+REVOKE DELETE, UPDATE ON sales FROM app_user;
+GRANT UPDATE (status, voided_by, voided_at, void_reason) ON sales TO app_user;
 
 -- Ensure future tables inherit privileges
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;

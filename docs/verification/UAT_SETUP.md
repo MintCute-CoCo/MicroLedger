@@ -27,8 +27,8 @@ All seeded data and UAT records model a realistic Vietnamese PC Hardware & Elect
    - Phone numbers are valid 10-digit Vietnamese format starting with valid prefixes (e.g., `090...`, `091...`, `098...`).
 4. **Realistic Store Team**:
    - Seeded user accounts across the two roles:
-     - 2 Admins: "System Admin" (`admin`), "Store Manager" (`manager`)
-     - 4 Staff: "Cashier Minh" (`cashier1`), "Cashier Lan" (`cashier2`), "Stock Manager Tuan" (`stock1`), "Stock Assistant" (`stock2`)
+     - 2 Admins: "System Admin" (`admin`), "Store Manager Duc" (`manager_duc`)
+     - 4 Staff: "Cashier Minh" (`minhanh`), "Cashier Lan" (`cashier_lan`), "Stock Manager Tuan" (`stock_tuan`), "Stock Assistant Huy" (`stock_assistant`)
 
 ---
 
@@ -37,7 +37,7 @@ All seeded data and UAT records model a realistic Vietnamese PC Hardware & Elect
 When cleaning or refreshing the UAT database:
 1. **Core Settings & Root Admin Protection**: The `settings` table and primary administrator account are preserved during cleanup (`node src/db/clean.js`).
 2. **Foreign Key Orderly Cleanup**:
-   - Child tables are truncated before parent tables: `claim_status_history` → `warranty_claims` → `warranties` → `sale_item_serials` → `sale_items` → `sales` → `inventory_transactions` → `import_logs` → `audit_logs` → `products` → `categories` → `customers` → `suppliers`.
+   - Child tables are truncated before parent tables: `sale_return_item_serials` → `sale_return_items` → `sale_returns` → `claim_status_history` → `warranty_claims` → `warranties` → `sale_item_serials` → `sale_items` → `sales` → `inventory_transactions` → `import_logs` → `audit_logs` → `products` → `categories` → `customers` → `suppliers`.
 3. **Ledger Invariant Preservation**:
    - Every product seeded with stock has a corresponding `opening` movement in `inventory_transactions` within the exact same database transaction, ensuring `products.stock_qty == SUM(inventory_transactions.quantity_change)`.
 
@@ -51,7 +51,7 @@ From the `server` directory, run the relevant seed scripts:
 ```powershell
 cd server
 
-# 1. Apply Knex schema migrations (16 tables)
+# 1. Apply Knex schema migrations (19 tables, 3 sequences)
 npm run migrate
 
 # 2. Configure restricted app_user role permissions

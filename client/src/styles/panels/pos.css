@@ -1,14 +1,14 @@
 /* POS catalog, checkout, and independent scrolling layout. */
 
 .pos-product-button .v-btn__content { width: 100%; min-width: 0; white-space: normal; }
-.pos-product-button:hover .v-card { border-color: #8b9bb8 !important; background: #fbfcff; }
-.pos-product-button:focus-visible .v-card { border-color: #5369ae !important; }
+.pos-product-button:hover .v-card { border-color: #d4dce8 !important; background: #f5f7fb; }
+.pos-product-button:focus-visible .v-card { border-color: #253d90 !important; }
 .pos-product-list,
 .pos-cart-items {
   max-height: 50vh;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-color: #a8b4c8 #eef2f7;
+  scrollbar-color: #d4dce8 #f5f7fb;
   scrollbar-width: thin;
 }
 .pos-quantity-button.v-btn--icon {

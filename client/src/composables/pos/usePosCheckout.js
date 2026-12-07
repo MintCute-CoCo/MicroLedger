@@ -2,6 +2,7 @@ import { computed, onMounted, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
 import { useNotificationsStore } from '../../stores/notifications.js';
 import { parseSerialNumbers, validateCartSerialNumbers } from './usePosCart.js';
+import { fromMinorUnits } from '../../utils/format.js';
 
 /**
  * Static payment method options accepted by the POS checkout interface.
@@ -216,7 +217,7 @@ export function usePosCheckout({ cart, discountCents, clearCart, onCheckoutSucce
       });
 
       const currentDiscount = discountCents?.value || 0;
-      const discountFormatted = (currentDiscount / 100).toFixed(2);
+      const discountFormatted = fromMinorUnits(currentDiscount, 0);
       const chosenPayment = paymentMethodMap[paymentMethod.value] || 'card';
       const requestBody = {
         items: formattedItems,

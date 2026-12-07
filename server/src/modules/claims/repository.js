@@ -247,11 +247,42 @@ export async function findWarrantyForClaim(trx, warrantyId) {
   query.leftJoin('sale_items as si', 'si.id', 'w.sale_item_id');
   query.leftJoin('sales as s', 's.id', 'si.sale_id');
   query.where('w.id', warrantyId);
-  query.select('w.*', 'p.name as product_name', 's.status as sale_status');
+  query.select('w.*', 'p.name as product_name', 's.status as sale_status', 'si.quantity as sale_item_quantity');
   query.forUpdate('w');
 
   const row = await query.first();
   return row;
+}
+
+/**
+ * Checks whether the goods covered by a warranty have been returned (entire unit serial or full non-serial line quantity).
+ *
+ * @param {import('knex').Knex.Transaction} trx - Active Knex transaction.
+ * @param {Object} warranty - Warranty row joined with `sale_item_quantity`.
+ * @returns {Promise<boolean>} True if the warranted item has been returned.
+ */
+export async function isWarrantyReturned(trx, warranty) {
+  if (!warranty.sale_item_id) {
+    return false;
+  }
+
+  if (warranty.serial_no) {
+    const returnedSerial = await trx('sale_return_item_serials as sris')
+      .join('sale_item_serials as sis', 'sis.id', 'sris.sale_item_serial_id')
+      .where('sis.sale_item_id', warranty.sale_item_id)
+      .whereRaw('LOWER(sis.serial_no) = LOWER(?)', [warranty.serial_no])
+      .first('sris.id');
+    return Boolean(returnedSerial);
+  }
+
+  const agg = await trx('sale_return_items')
+    .where({ sale_item_id: warranty.sale_item_id })
+    .sum('quantity as returned_qty')
+    .first();
+
+  const returnedQty = Number(agg?.returned_qty ?? 0);
+  const originalQty = Number(warranty.sale_item_quantity ?? 0);
+  return originalQty > 0 && returnedQty >= originalQty;
 }
 
 /**

@@ -1,7 +1,11 @@
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
 import { useNotificationsStore } from '../../stores/notifications.js';
 import { fieldErrorsFrom } from '../../utils/fieldErrors.js';
+import { fromMinorUnits } from '../../utils/format.js';
+
+const MAX_IMAGE_FILE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
  * Parses user-typed price string to cents with validation.
@@ -37,8 +41,10 @@ export function useProductForm({
   user,
   apiCategories,
   onSuccess,
+  request = apiRequest,
+  notify,
 }) {
-  const notifications = useNotificationsStore();
+  const notifications = notify ? { notify } : useNotificationsStore();
   /**
    * Modal dialog visibility state for creating/editing products.
    */
@@ -63,6 +69,40 @@ export function useProductForm({
    * Operation-level error message.
    */
   const formError = ref('');
+
+  /**
+   * Selected image File object waiting for upload on save.
+   */
+  const selectedImageFile = ref(null);
+
+  /**
+   * Local object URL or existing remote imageUrl displayed inside the form preview.
+   */
+  const imagePreviewUrl = ref(null);
+
+  /**
+   * Tracks whether the Admin explicitly chose to remove an existing image.
+   */
+  const removeExistingImage = ref(false);
+
+  /**
+   * Object URL created via URL.createObjectURL that must be revoked cleanly.
+   */
+  let activeObjectUrl = null;
+
+  /**
+   * Revokes any temporary object URL held for local image preview.
+   */
+  function revokeObjectPreview() {
+    if (activeObjectUrl) {
+      URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = null;
+    }
+  }
+
+  onBeforeUnmount(() => {
+    revokeObjectPreview();
+  });
 
   /**
    * Default blank product draft.
@@ -145,6 +185,10 @@ export function useProductForm({
 
     formError.value = '';
     fieldErrors.value = {};
+    revokeObjectPreview();
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = null;
+    removeExistingImage.value = false;
     createDialog.value = true;
   }
 
@@ -163,10 +207,10 @@ export function useProductForm({
       assignedCategoryId = match?.id || '';
     }
 
-    const priceFormatted = (product.price / 100).toFixed(2);
+    const priceFormatted = fromMinorUnits(product.price, 0);
     let costFormatted = '';
     if (product.cost !== undefined) {
-      costFormatted = (product.cost / 100).toFixed(2);
+      costFormatted = fromMinorUnits(product.cost, 0);
     }
 
     draft.value = {
@@ -184,6 +228,10 @@ export function useProductForm({
 
     formError.value = '';
     fieldErrors.value = {};
+    revokeObjectPreview();
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = product.imageUrl || null;
+    removeExistingImage.value = false;
     createDialog.value = true;
   }
 
@@ -209,7 +257,7 @@ export function useProductForm({
     formError.value = '';
 
     try {
-      await apiRequest(`/products/${product.id}`, {
+      await request(`/products/${product.id}`, {
         method: 'PATCH',
         body: {
           status: nextStatus,
@@ -248,6 +296,7 @@ export function useProductForm({
     saving.value = true;
     formError.value = '';
     fieldErrors.value = {};
+    let createdDuringSave = false;
 
     try {
       const productPayload = {
@@ -261,13 +310,14 @@ export function useProductForm({
         tracksSerial: Boolean(draft.value.tracksSerial),
       };
 
+      let savedProduct = null;
       if (editingProduct.value) {
-        await apiRequest(`/products/${editingProduct.value.id}`, {
+        savedProduct = await request(`/products/${editingProduct.value.id}`, {
           method: 'PATCH',
           body: productPayload,
         });
       } else {
-        await apiRequest('/products', {
+        savedProduct = await request('/products', {
           method: 'POST',
           body: {
             ...productPayload,
@@ -275,14 +325,46 @@ export function useProductForm({
             openingStock: Number(draft.value.stock),
           },
         });
+        createdDuringSave = true;
+        // Preserve created product immediately so image upload retry does not re-POST (T-163)
+        editingProduct.value = savedProduct;
+      }
+
+      const savedProductId = savedProduct?.id || editingProduct.value?.id;
+      if (savedProductId && selectedImageFile.value) {
+        const formData = new FormData();
+        formData.append('file', selectedImageFile.value);
+        const uploaded = await request(`/products/${savedProductId}/image`, {
+          method: 'POST',
+          body: formData,
+        });
+        if (uploaded && editingProduct.value) {
+          editingProduct.value = { ...editingProduct.value, ...uploaded };
+        }
+      } else if (
+        savedProductId &&
+        editingProduct.value &&
+        removeExistingImage.value &&
+        editingProduct.value.imageUrl
+      ) {
+        await request(`/products/${savedProductId}/image`, {
+          method: 'DELETE',
+        });
       }
 
       if (typeof onSuccess === 'function') {
         await onSuccess();
       }
 
+      revokeObjectPreview();
+      selectedImageFile.value = null;
+      imagePreviewUrl.value = null;
+      removeExistingImage.value = false;
       createDialog.value = false;
     } catch (requestError) {
+      if (createdDuringSave && typeof onSuccess === 'function') {
+        await onSuccess().catch(() => {});
+      }
       const mapped = fieldErrorsFrom(requestError, {
         categoryId: 'category',
         costPrice: 'cost',
@@ -290,12 +372,64 @@ export function useProductForm({
         openingStock: 'stock',
         reorderLevel: 'reorder',
         warrantyMonths: 'warranty',
+        file: 'image',
       });
 
       fieldErrors.value = mapped.fields;
-      formError.value = mapped.globalMessage;
+      formError.value = createdDuringSave
+        ? `Product "${editingProduct.value?.name || cleanSku}" was saved (SKU ${editingProduct.value?.sku || cleanSku}), but image upload failed: ${mapped.globalMessage || requestError.message}. Click Save again to retry uploading the image, or remove the image and close.`
+        : mapped.globalMessage;
     } finally {
       saving.value = false;
+    }
+  }
+
+  /**
+   * Validates and stores a selected image file for upload preview.
+   *
+   * @param {File|Array<File>|null} fileInput - File selection from v-file-input.
+   */
+  function selectImageFile(fileInput) {
+    const file = Array.isArray(fileInput) ? fileInput[0] : fileInput;
+    clearFieldError('image');
+
+    if (!file) {
+      return;
+    }
+
+    if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.type)) {
+      fieldErrors.value = {
+        ...fieldErrors.value,
+        image: 'Choose a valid JPEG, PNG, or WebP image.',
+      };
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_FILE_BYTES) {
+      fieldErrors.value = {
+        ...fieldErrors.value,
+        image: 'Product image may not exceed 2 MB.',
+      };
+      return;
+    }
+
+    revokeObjectPreview();
+    activeObjectUrl = URL.createObjectURL(file);
+    selectedImageFile.value = file;
+    imagePreviewUrl.value = activeObjectUrl;
+    removeExistingImage.value = false;
+  }
+
+  /**
+   * Clears the pending uploaded image or marks the existing image for removal.
+   */
+  function clearProductImage() {
+    clearFieldError('image');
+    revokeObjectPreview();
+    selectedImageFile.value = null;
+    imagePreviewUrl.value = null;
+    if (editingProduct.value?.imageUrl) {
+      removeExistingImage.value = true;
     }
   }
 
@@ -326,6 +460,8 @@ export function useProductForm({
     fieldErrors,
     formError,
     draft,
+    selectedImageFile,
+    imagePreviewUrl,
     canEdit,
     activeCategoryOptions,
     productCategoryOptions,
@@ -335,6 +471,8 @@ export function useProductForm({
     saveProduct,
     updateDraft,
     clearFieldError,
+    selectImageFile,
+    clearProductImage,
   };
 }
 

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
+import { toReturnMoneyCents } from '../returns/useReturns.js';
 import { formatPaymentMethod, toPaymentMethodParam } from './useSalesFilters.js';
 
 /**
@@ -68,7 +69,7 @@ export function useSalesTable({ filters }) {
   const completedTotal = computed(() => {
     return apiSales.value
       .filter((sale) => sale.status === 'Completed')
-      .reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+      .reduce((sum, sale) => sum + Number(sale.netTotal ?? sale.total ?? 0), 0);
   });
 
   /**
@@ -156,7 +157,9 @@ export function useSalesTable({ filters }) {
       const rawItems = result.items || [];
       apiSales.value = rawItems.map((sale) => {
         const isVoided = sale.status === 'voided';
-        const saleTotalCents = Number(sale.total || 0) * 100;
+        const saleTotalCents = toReturnMoneyCents(sale.total);
+        const returnedTotalCents = toReturnMoneyCents(sale.returnedTotal);
+        const netTotalCents = toReturnMoneyCents(sale.netTotal ?? sale.total);
 
         return {
           id: sale.id,
@@ -165,6 +168,10 @@ export function useSalesTable({ filters }) {
           staff: sale.staffName,
           payment: formatPaymentMethod(sale.paymentMethod),
           total: saleTotalCents,
+          returnedTotal: returnedTotalCents,
+          netTotal: netTotalCents,
+          returnCount: Number(sale.returnCount || 0),
+          returnStatus: sale.returnStatus || 'none',
           status: isVoided ? 'Voided' : 'Completed',
           createdAt: sale.soldAt,
         };

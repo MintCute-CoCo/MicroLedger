@@ -16,9 +16,39 @@
  * - Respects the local on-premise single-store network topology (VITE_API_BASE_URL).
  */
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1').replace(/\/$/, '');
+const baseUrl = (import.meta.env?.VITE_API_BASE_URL || 'http://localhost:3000/api/v1').replace(/\/$/, '');
+const apiOrigin = new URL(
+  baseUrl,
+  typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+).origin;
 const DEFAULT_REQUEST_TIMEOUT_MS = 35_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
+
+/**
+ * Resolves a relative API asset URL (such as `/api/v1/products/images/...`)
+ * against the configured API origin so `<img>` / `<v-img>` tags load cleanly
+ * across split frontend/backend hosts.
+ *
+ * @param {string|null|undefined} assetPath - API-relative or full URL.
+ * @returns {string|null} Fully qualified URL or null.
+ */
+export function resolveApiAssetUrl(assetPath) {
+  if (!assetPath) {
+    return null;
+  }
+
+  const trimmed = String(assetPath).trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (/^(https?:|blob:|data:)/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${apiOrigin}${normalizedPath}`;
+}
 let tokenProvider = () => null;
 let refreshHandler = () => {};
 let expiredHandler = () => {};

@@ -75,12 +75,14 @@ describe('G — Reports, Audit, and Settings (AC-030 to AC-033)', () => {
     const staffSettings = await api('/api/v1/settings', { token: staffToken });
     assert.equal(staffSettings.status, 403);
 
-    // Admin reads settings: time_zone reflects infrastructure TZ
+    // Admin reads settings: fixed VND (0 decimals) and time_zone reflects infrastructure TZ
     const readSettings = await api('/api/v1/settings', { token: adminToken });
     assert.equal(readSettings.status, 200);
+    assert.equal(readSettings.data.currency_code, 'VND');
+    assert.equal(readSettings.data.currency_decimals, 0);
     assert.equal(readSettings.data.time_zone, process.env.TZ || 'UTC');
 
-    // Admin updates store profile / currency settings
+    // Admin updates store profile settings
     const updateRes = await api('/api/v1/settings', {
       method: 'PATCH',
       token: adminToken,
@@ -88,9 +90,25 @@ describe('G — Reports, Audit, and Settings (AC-030 to AC-033)', () => {
     });
     assert.equal(updateRes.status, 200);
     assert.equal(updateRes.data.store_name, 'MicroLedger Test Store');
+    assert.equal(updateRes.data.currency_code, 'VND');
+    assert.equal(updateRes.data.currency_decimals, 0);
     assert.equal(updateRes.data.time_zone, process.env.TZ || 'UTC');
 
-    // Attempting to configure time_zone via store settings API is rejected per SRS-SET-01
+    // Attempting to change currency_code, currency_decimals, or time_zone is rejected (SRS-SET-01)
+    const currencyUpdateAttempt = await api('/api/v1/settings', {
+      method: 'PATCH',
+      token: adminToken,
+      body: { currency_code: 'USD' },
+    });
+    assert.equal(currencyUpdateAttempt.status, 422);
+
+    const decimalsUpdateAttempt = await api('/api/v1/settings', {
+      method: 'PATCH',
+      token: adminToken,
+      body: { currency_decimals: 2 },
+    });
+    assert.equal(decimalsUpdateAttempt.status, 422);
+
     const tzUpdateAttempt = await api('/api/v1/settings', {
       method: 'PATCH',
       token: adminToken,

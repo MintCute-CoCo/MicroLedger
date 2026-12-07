@@ -17,13 +17,22 @@
  * @returns {import('knex').Knex.QueryBuilder} Knex subquery aliased as 'ss'.
  */
 function customerSalesSummary(trx) {
-  const query = trx('sales');
-  query.select('customer_id');
-  query.count('id as visits');
-  query.sum('total as lifetime_spend');
-  query.whereNotNull('customer_id');
-  query.where('status', 'completed');
-  query.groupBy('customer_id');
+  const returnBySale = trx('sale_returns')
+    .select('sale_id')
+    .sum('refund_amount as returned_amount')
+    .groupBy('sale_id')
+    .as('srs');
+
+  const query = trx('sales as s')
+    .leftJoin(returnBySale, 'srs.sale_id', 's.id');
+  query.select('s.customer_id');
+  query.count('s.id as visits');
+  query.sum({
+    lifetime_spend: trx.raw('GREATEST(s.total - COALESCE(srs.returned_amount, 0), 0)'),
+  });
+  query.whereNotNull('s.customer_id');
+  query.where('s.status', 'completed');
+  query.groupBy('s.customer_id');
 
   const subqueryAlias = query.as('ss');
   return subqueryAlias;

@@ -33,14 +33,15 @@ export async function closeKnex() {
 export async function api(path, { method = 'GET', body, token, headers = {} } = {}) {
   const reqHeaders = { 'x-test-suite': 'true', ...headers };
   if (token) reqHeaders.Authorization = `Bearer ${token}`;
-  if (body !== undefined && !(body instanceof FormData)) {
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) {
     reqHeaders['Content-Type'] = 'application/json';
   }
 
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: reqHeaders,
-    body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    body: body !== undefined ? (isForm || typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
   });
 
   const contentType = res.headers.get('content-type') || '';

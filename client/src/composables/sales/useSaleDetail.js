@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
+import { toReturnMoneyCents } from '../returns/useReturns.js';
 import { formatPaymentMethod } from './useSalesFilters.js';
 
 /**
@@ -26,12 +27,33 @@ export function useSaleDetail({ onVoidSuccess }) {
    */
   const receiptDialogOpen = ref(false);
 
+  /**
+   * Partial return workflow modal visibility flag.
+   */
+  const returnDialogOpen = ref(false);
+
+  /**
+   * Individual return slip modal visibility flag and payload.
+   */
+  const returnSlipOpen = ref(false);
+  const selectedReturnDetail = ref(null);
+
   function openReceipt() {
     receiptDialogOpen.value = true;
   }
 
   function closeReceipt() {
     receiptDialogOpen.value = false;
+  }
+
+  function openReturnDialog() {
+    detailOpen.value = false;
+    returnDialogOpen.value = true;
+  }
+
+  function openReturnSlip(returnRecord) {
+    selectedReturnDetail.value = returnRecord;
+    returnSlipOpen.value = true;
   }
 
   /**
@@ -60,10 +82,8 @@ export function useSaleDetail({ onVoidSuccess }) {
 
       const rawLineItems = sale.items || [];
       const formattedItems = rawLineItems.map((line) => {
-        const rawLineTotal = line.lineTotal ?? line.totalPrice ?? 0;
-        const rawUnitPrice = line.unitPrice ?? line.price ?? 0;
-        const lineTotalCents = Math.round(Number(rawLineTotal) * 100);
-        const unitPriceCents = Math.round(Number(rawUnitPrice) * 100);
+        const lineTotalCents = toReturnMoneyCents(line.lineTotal ?? line.totalPrice ?? 0);
+        const unitPriceCents = toReturnMoneyCents(line.unitPrice ?? line.price ?? 0);
 
         return {
           ...line,
@@ -75,13 +95,11 @@ export function useSaleDetail({ onVoidSuccess }) {
       });
 
       const isVoided = sale.status === 'voided';
-      const rawSubtotal = sale.subtotal ?? sale.total ?? 0;
-      const rawDiscount = sale.discountAmount ?? 0;
-      const rawTotal = sale.total ?? 0;
-
-      const subtotalCents = Math.round(Number(rawSubtotal) * 100);
-      const discountCents = Math.round(Number(rawDiscount) * 100);
-      const saleTotalCents = Math.round(Number(rawTotal) * 100);
+      const subtotalCents = toReturnMoneyCents(sale.subtotal ?? sale.total ?? 0);
+      const discountCents = toReturnMoneyCents(sale.discountAmount ?? 0);
+      const saleTotalCents = toReturnMoneyCents(sale.total ?? 0);
+      const returnedTotalCents = toReturnMoneyCents(sale.returnedTotal ?? 0);
+      const netTotalCents = toReturnMoneyCents(sale.netTotal ?? sale.total ?? 0);
 
       selectedSale.value = {
         ...item,
@@ -98,6 +116,11 @@ export function useSaleDetail({ onVoidSuccess }) {
         subtotal: subtotalCents,
         discountAmount: discountCents,
         total: saleTotalCents,
+        returnedTotal: returnedTotalCents,
+        netTotal: netTotalCents,
+        returnCount: Number(sale.returnCount ?? (sale.returns ? sale.returns.length : 0)),
+        returnStatus: sale.returnStatus || 'none',
+        returns: Array.isArray(sale.returns) ? sale.returns : [],
         status: isVoided ? 'Voided' : 'Completed',
         createdAt: sale.soldAt || item.createdAt,
         soldAt: sale.soldAt || item.createdAt,
@@ -149,12 +172,38 @@ export function useSaleDetail({ onVoidSuccess }) {
     }
   }
 
+  /**
+   * Handles post-return refresh of the sales table, sale detail modal, and opening the return slip.
+   *
+   * @param {Object} createdReturn - Newly created return detail record.
+   * @returns {Promise<void>} Resolves once sale state updates.
+   */
+  async function handleReturnSubmitted(createdReturn) {
+    if (typeof onVoidSuccess === 'function') {
+      await onVoidSuccess();
+    }
+
+    if (selectedSale.value) {
+      await showSale(selectedSale.value);
+    }
+
+    if (createdReturn) {
+      openReturnSlip(createdReturn);
+    }
+  }
+
   return {
     selectedSale,
     detailOpen,
     receiptDialogOpen,
+    returnDialogOpen,
+    returnSlipOpen,
+    selectedReturnDetail,
     openReceipt,
     closeReceipt,
+    openReturnDialog,
+    openReturnSlip,
+    handleReturnSubmitted,
     voidReason,
     detailError,
     showSale,

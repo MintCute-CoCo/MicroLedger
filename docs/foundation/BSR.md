@@ -101,15 +101,15 @@ Delivery is phased. Phase 1 delivers the Core (all Must Have items). Phase 2 del
 
 - Warranty report
 
+- Product images (Phase 2.5 Scope Extension — Should Have; persistent data directory + CI memory adapter)
+
+- Partial returns and refunds (Phase 2.5 Scope Extension — Should Have; offline manual refund recording, Admin/Staff counter restock, Admin-only damaged disposition)
+
 ### 4.3 Could Have
 
 - Barcode scanning
 
 - Supplier purchase orders
-
-- Product images
-
-- Partial returns and refunds
 
 - Unit-price override with Admin approval
 
@@ -149,7 +149,7 @@ Delivery is phased. Phase 1 delivers the Core (all Must Have items). Phase 2 del
 
 ### 4.6 Assumptions and Constraints
 
-- One store, one currency, one branch. The store currency setting (`currency_code`, `currency_decimals`) defines visual formatting, POS labels, and receipt symbols; it does not perform dynamic foreign-exchange (FX) rate conversions. Existing catalog product prices retain their nominal values and must be updated directly or re-imported via spreadsheet if the store changes base currency. Historical transactions and ledger entries remain immutable.
+- One store, one currency, one branch. MicroLedger operates strictly in one fixed domestic currency (`VND`, `0` decimal places) across pricing, POS, receipts, returns, reports, and exports; there is no currency/precision selector and no foreign-exchange (FX) rate conversion. Historical transactions and ledger entries remain immutable.
 
 - Store Profile & Receipt Branding: Store identity metadata (Store Name, Business Tagline, Physical Address, Contact Telephone) is fully customizable via Store Settings. Thermal receipt slips dynamically reflect the configured store metadata, enabling deployment for any store location (Hanoi, Ho Chi Minh City, Da Nang, etc.) or retail niche.
 
@@ -202,13 +202,15 @@ The full permission matrix is in PRD §3.1 and is enforced on the server for eve
 | FR-026 | Low-stock alert        | Visual alert when stock is at or below the reorder level (default 5, editable per product). Count shown on the dashboard.                                                                    | Should       |
 | FR-027 | Serial numbers         | For serial-tracked products, capture serial numbers at sale. Claims can reference a serial number.                                                                                           | Should       |
 | FR-028 | Advanced filtering     | Combined multi-field filters across products, sales and claims, with export of the filtered result.                                                                                          | Should       |
+| FR-029 | Product images         | Admin uploads, replaces, or removes one retail-neutral image per product (JPEG/PNG/WebP up to 2 MB), stored in a persistent data directory (in-memory in CI) and backed up with snapshots.   | Should       |
+| FR-030 | Partial returns        | Admin and Staff process counter partial returns (`R-000001`) with manual offline refund recording and restock ledger rows (`return_restock`); marking items `damaged` is restricted to Admin. | Should       |
 
 ### 6.1 Report Definitions (FR-014)
 
 | **Report**                   | **Content**                                                                                                                                          | **Access**                              |
 |------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
-| **Dashboard**                | Static "Today / 7-Day" operational snapshot: Today’s sales total and count, trailing 7-day sales trend, top 5 products (7 days), active stock & category counts, low-stock count (Should), stock value at cost. | Admin: all. Staff: without stock value. |
-| **Sales report**             | Dedicated analytical report: dynamic date-range boundaries evaluated relative to container `TZ` (GMT+7), dimensional aggregations (`day`, `product`, `category`, `user`, `payment`), secondary filters (payment method, category, cashier), units sold, subtotal, discount, and net revenue. Voided sales are listed separately and excluded from totals. Profit & margin calculations are out of scope (Could Have) for this phase. | Admin                                   |
+| **Dashboard**                | Static "Today / 7-Day" operational snapshot: Today’s net sales total (completed sales minus refunds attributed to `returned_at`) and count, trailing 7-day net sales trend, top 5 products (7 days), active stock & category counts, low-stock count (Should), stock value at cost. | Admin: all. Staff: without stock value. |
+| **Sales report**             | Dedicated analytical report: dynamic date-range boundaries evaluated relative to container `TZ` (GMT+7), dimensional aggregations (`day`, `product`, `category`, `user`, `payment`), secondary filters (payment method, category, cashier), units sold, subtotal, discount, refunds attributed to `returned_at`, and net revenue. Voided sales are listed separately and excluded from totals. Profit & margin calculations are out of scope (Could Have) for this phase. | Admin                                   |
 | **Inventory report**         | Current stock by product/category, stock value at cost, movement history by date range.                                                              | Admin. Staff see quantities only.       |
 | **Warranty report (Should)** | Open claims, overdue claims, claims by supplier.                                                                                                     | Admin, Staff                            |
 | **Audit log**                | Filter by user, action and date range.                                                                                                               | Admin                                   |
@@ -244,7 +246,7 @@ The full permission matrix is in PRD §3.1 and is enforced on the server for eve
 | **Authentication** | App-managed: username + password (argon2 or bcrypt), short-lived JWT access token, refresh token in httpOnly secure cookie, role stored in the users table | One identity store in the same database. Simple Admin/Staff checks in API middleware. No second user system to keep in sync.                            |
 | **Excel / CSV**    | ExcelJS on the server (XLSX and CSV read/write, streaming reader)                                                                                          | One parsing and validation path for both formats, so FR-017 behaves the same for XLSX and CSV. No client-side parsing.                                  |
 | **Hosting**        | Frontend: static host (Firebase Hosting or equivalent). API: Render web service. Database: managed PostgreSQL (for example Supabase or Neon).              | Low cost for an FYP. Provider free-tier limits, sleep behaviour and backup terms must be re-checked before UAT (see §8.3).                              |
-| **Tooling**        | Git + GitHub, GitHub Actions (lint + tests), Vitest/Jest + Supertest, Playwright for key flows (optional)                                                  | Supports the maintainability requirement and automated tests of business rules.                                                                         |
+| **Tooling**        | Git + GitHub, GitHub Actions (build + tests), Node.js native test runner (`node --test`) + native `fetch` integration suites | Supports the maintainability requirement and automated tests of business rules.                                                                         |
 
 ### 8.2 Architecture Principles
 
@@ -258,7 +260,7 @@ The full permission matrix is in PRD §3.1 and is enforced on the server for eve
 
 5.  Money is stored as NUMERIC (never floating point). Timestamps are stored as timestamptz in UTC and evaluated relative to the store time zone. The store time zone (GMT+7 / Vietnam / `Asia/Ho_Chi_Minh`) is managed strictly at the infrastructure level via the Node.js Docker container's `TZ` environment variable (e.g., `TZ=Asia/Ho_Chi_Minh`), with no dynamic database-driven timezone configuration.
 
-6.  Uploaded files are processed in memory or streamed and not kept on disk. Import details are kept in an import log.
+6.  Spreadsheet uploads (`.xlsx`/`.csv`) are processed in memory or streamed and not kept on disk (`SRS-IMP-10`). Validated product image uploads are sanitized/re-encoded to WebP and stored in the configured persistent data directory (`PRODUCT_IMAGES_DIR`, backed by persistent disk on Render/Docker hosting, or an in-memory adapter in CI tests).
 
 7.  Secrets and connection strings are environment variables, never committed to Git.
 
@@ -274,7 +276,7 @@ The full permission matrix is in PRD §3.1 and is enforced on the server for eve
 
 - Free API hosting instances stop after a period of inactivity (currently about 15 minutes) and the first request after that is slow. Use an always-on instance, or pre-warm the service, for UAT and demonstrations.
 
-- Free hosting file systems are temporary, which is why uploads are not stored on disk.
+- Spreadsheet imports never persist files to disk; however, Render or containerized staging/production instances running Product Images MUST attach persistent disk storage mounted to `PRODUCT_IMAGES_DIR` and include that directory in the backup/restore job.
 
 - Free database plans differ in storage, expiry and backup features. Confirm the chosen provider’s current terms (O-05) before relying on it for UAT data.
 
@@ -286,17 +288,20 @@ The full permission matrix is in PRD §3.1 and is enforced on the server for eve
 |-----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
 | **users**                         | id, username, password_hash, full_name, role (admin/staff), status, failed_attempts, locked_until                                                                                   | Unique username. Deactivate, never delete.                                                             |
 | **categories**                    | id, name, description, status                                                                                                                                                       | Unique name (case-insensitive).                                                                        |
-| **products**                      | id, sku, name, category_id, unit, cost_price, selling_price, stock_qty, status; Should: reorder_level, warranty_months, tracks_serial                                               | Unique SKU among active products. CHECK stock_qty \>= 0. Prices \>= 0.                                 |
+| **products**                      | id, sku, name, category_id, unit, cost_price, selling_price, stock_qty, status; Should: reorder_level, warranty_months, tracks_serial, image_key, image_updated_at                   | Unique SKU among active products. CHECK stock_qty \>= 0. Prices \>= 0.                                 |
 | **customers**                     | id, name, phone, created_at                                                                                                                                                         | Optional on sales. Phone searchable.                                                                   |
 | **sales**                         | id, sale_no, user_id, customer_id (nullable), sold_at, subtotal, discount_amount, total, payment_method, status (completed/voided), voided_by, voided_at, void_reason               | Unique sale_no. Discount between 0 and subtotal. Never deleted.                                        |
 | **sale_items**                    | id, sale_id, product_id, sku_snapshot, name_snapshot, quantity, unit_price, line_total                                                                                              | Quantity \> 0. Snapshot keeps history correct when products change.                                    |
-| **inventory_transactions**        | id, product_id, type (opening, stock_in, adjustment, sale, void_reversal), quantity_change, balance_after, reason, reference, user_id, created_at                                   | Append-only ledger. Sum of changes equals stock_qty.                                                   |
+| **inventory_transactions**        | id, product_id, type (opening, stock_in, adjustment, sale, void_reversal, return_restock), quantity_change, balance_after, reason, reference, user_id, created_at                   | Append-only ledger. Sum of changes equals stock_qty.                                                   |
 | **import_logs**                   | id, user_id, filename, rows_total, rows_valid, rows_error, status, committed_at                                                                                                     | One record per import attempt.                                                                         |
 | **audit_logs**                    | id, user_id, action, entity_type, entity_id, details (JSON), created_at                                                                                                             | Append-only.                                                                                           |
 | **suppliers (Should)**            | id, name, contact_person, phone, email, notes, status                                                                                                                               | Deactivate, never delete if referenced.                                                                |
 | **warranties (Should)**           | id, sale_item_id (nullable), product_id, customer_id (nullable), serial_no, start_date, expiry_date, source (sale/manual)                                                           | Created at sale for products with warranty_months \> 0. Active/Expired is calculated from expiry_date. |
 | **warranty_claims (Should)**      | id, claim_no, warranty_id, customer_id, claim_date, problem, status, supplier_id (nullable), sent_date, expected_return_date, actual_return_date, collected_date, resolution, notes | Customer required. Status rules in §10. Overdue is calculated, not stored.                             |
 | **claim_status_history (Should)** | id, claim_id, from_status, to_status, user_id, note, created_at                                                                                                                     | One row per status change.                                                                             |
+| **sale_returns (Should)**         | id, return_no (`R-000001`), sale_id, idempotency_key, user_id, returned_at, refund_amount, refund_method, refund_reference, reason, notes                                           | Append-only. Total cumulative refunds \<= `sales.total`.                                               |
+| **sale_return_items (Should)**    | id, sale_return_id, sale_item_id, product_id, quantity, disposition (restock/damaged), refund_amount                                                                                | Append-only. Total returned qty \<= `sale_items.quantity`. `damaged` restricted to Admin.              |
+| **sale_return_item_serials (Should)** | id, sale_return_item_id, sale_item_serial_id (UNIQUE), serial_no                                                                                                                | Append-only. Guarantees a sold serial can be returned at most once.                                    |
 
 ## 10. Warranty Workflow (Should Have)
 
@@ -389,7 +394,7 @@ Decisions marked “Proposed – confirm” are recommended defaults chosen in v
 | D-03   | Negative stock is not allowed anywhere. A sale with insufficient stock is blocked; an adjustment cannot go below zero.                                                                                                           | Proposed – confirm |
 | D-04   | SKU is unique among active products (trimmed, case-insensitive). On import, a matching SKU updates the product; stock is never overwritten by import.                                                                            | Proposed – confirm |
 | D-05   | No tax calculation in v1: selling prices are final prices. Optional fixed-amount discount per sale. Payment method is recorded (Cash, Card, Bank transfer, Other); no payment gateway.                                           | Proposed – confirm |
-| D-06   | Sale void by Admin is Must Have. Partial returns/refunds are Could Have.                                                                                                                                                         | Proposed – confirm |
+| D-06   | Sale void by Admin is Must Have. Partial returns/refunds promoted to Should Have (Phase 2.5): Admin & Staff process counter returns (`restock`), while `damaged` disposition is Admin-only; payment gateway remains out of scope. | Decided            |
 | D-07   | Import preview (validation report before commit) is Must Have, so FR-017 can be met.                                                                                                                                             | Proposed – confirm |
 | D-08   | Seven warranty statuses (see PRD §7). Overdue is calculated, not a status. Repair details beyond status, dates and resolution are out of scope.                                                                                  | Proposed – confirm |
 | D-09   | Warranty period is set per product (months, default 0 = no warranty). Warranty starts on the sale date.                                                                                                                          | Proposed – confirm |
@@ -399,14 +404,14 @@ Decisions marked “Proposed – confirm” are recommended defaults chosen in v
 | D-13   | Staff cannot see cost price, adjust stock, import, export, void sales or manage users (see permission matrix, PRD §3.1).                                                                                                         | Proposed – confirm |
 | D-14   | Backup: automated daily database backup, 7-day retention, restore tested once before UAT.                                                                                                                                        | Proposed – confirm |
 | D-15   | Performance, capacity and UAT targets as listed in BRD §7 and §12.                                                                                                                                                               | Proposed – confirm |
-| O-01   | Currency and number of decimal places (single currency assumed).                                                                                                                                                                 | Open               |
+| O-01   | Currency and number of decimal places (single currency assumed). | Closed – Locked to `VND` (`0` decimal places) across API, database settings, and UI; currency/precision writes rejected. |
 | O-02   | Store time zone used for dates, reports and overdue calculation.                                                                                                                                                                 | Closed – Fixed to GMT+7 (Asia/Ho_Chi_Minh) via infrastructure-level `TZ` environment variable in the Node.js Docker container (dynamic DB-driven setting removed). |
 | O-03   | Real sample of the client’s existing Excel files, to finalise the import template and column mapping.                                                                                                                            | Open               |
 | O-04   | Hosting plan for UAT and demo (paid always-on API instance versus free instance with pre-warm).                                                                                                                                  | Open               |
 | O-05   | Managed PostgreSQL provider and plan; confirm current free-tier limits and backup features.                                                                                                                                      | Open               |
 | O-06   | UAT participants, dates and sample dataset size.                                                                                                                                                                                 | Open               |
 | O-07   | Whether Staff should be allowed to record stock-in (currently Yes).                                                                                                                                                              | Open               |
-| D-16   | Store settings (currency, decimals) as a Must Have feature (SRS-SET-01); store time zone (GMT+7) strictly managed at infrastructure level via container `TZ` environment variable. Reports and overdue calculations evaluate dates relative to container `TZ`. | Decided            |
+| D-16   | Store settings (`SRS-SET-01`): fixed domestic currency (`VND`, `0` decimals, read-only) and store time zone (GMT+7 via container `TZ`), plus editable store profile/receipt branding. Reports and overdue calculations evaluate dates relative to container `TZ`. | Decided            |
 | D-17   | User security architecture: refresh_tokens table, must_change_password flag, per-request role check, and 8–128 character password policy (SRS-AUTH-02, 05, 07, 10).                                                              | Decided            |
 | D-18   | Import workflow: import_logs stores parsed payload and expires after 60 minutes. Uploaded files streamed in memory and never stored on disk (SRS-IMP-01 to 08).                                                                  | Decided            |
 | D-19   | Sales price integrity: Prices never sent by client; server uses current selling_price snapshot. Max 100 lines per sale. Idempotency-Key required (SRS-SAL-01, 03, 08).                                                          | Decided            |
@@ -416,6 +421,8 @@ Decisions marked “Proposed – confirm” are recommended defaults chosen in v
 | D-23   | Preservation of business history: Products and customers are deactivated or retained, never hard-deleted (SRS-PRD-05, SRS-CUS-04).                                                                                              | Decided            |
 | D-24   | Append-only database enforcement: PostgreSQL database role app_user has UPDATE and DELETE explicitly REVOKED on audit_logs and inventory_transactions (SRS-AUD-03).                                                               | Decided            |
 | D-25   | API rate limiting: Login endpoint throttled at 10 requests/min; other endpoints throttled at 300 requests/min per IP (SRS §4.2).                                                                                                | Decided            |
+| D-26   | Product images (`FR-029`, `SRS-IMG-01..07`): Admin-only upload (JPEG/PNG/WebP, max 2 MB, server-side WebP re-encoding stripping EXIF), persisted in `PRODUCT_IMAGES_DIR` (persistent disk on Render/staging, `memory` adapter in CI) and archived with daily backups. | Decided            |
+| D-27   | Partial returns & refunds (`FR-030`, `SRS-RET-01..12`): Append-only `sale_returns` (`R-000001`), `sale_return_items`, and `sale_return_item_serials`; Admin & Staff may restock good units; `damaged` disposition restricted to Admin; manual offline refund confirmation (no payment gateway); refunds attributed to `returned_at` in reports. | Decided            |
 
 ## 14. SRS Additions Sync (Appendix A)
 

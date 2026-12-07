@@ -93,7 +93,7 @@ flowchart TD
         UI["Vue 3 + Vuetify 3 UI<br/>(Desktop / Tablet / Mobile)"]
         Router["Vue Router (Role Guards)"]
         Pinia["Pinia State Store"]
-        API_Client["API Service Layer (Axios/Fetch)"]
+        API_Client["API Service Layer (Native Fetch)"]
         UI --> Router --> Pinia --> API_Client
     end
 
@@ -160,7 +160,7 @@ MicroLedger includes self-contained, interactive visual architecture diagrams wi
 | **Query Builder** | **Knex 3** + **pg** | SQL parameterization, schema migrations, and seed scripts |
 | **Authentication** | **jose** + **bcryptjs** | Argon2/bcrypt password hashing + rotating JWT tokens |
 | **Spreadsheet Engine** | **ExcelJS 4** | Streaming server-side Excel/CSV parsing and generation |
-| **Testing & Quality** | **Node.js Test Runner** + **Supertest** | Comprehensive integration, invariant, and security suites |
+| **Testing & Quality** | **Node.js Test Runner** (`node --test`) | Native `fetch` HTTP integration, invariant, and security suites |
 | **CI / Automation** | **GitHub Actions** | Automated lint, build, migration, test & load benchmarks |
 
 ---
@@ -180,7 +180,7 @@ MicroLedger/
 │   │   ├── router/            # Routes, navigation metadata, and role guard guards
 │   │   ├── stores/            # Pinia stores (auth, cart, notifications)
 │   │   ├── utils/             # Formatters (currency, dates, badge helpers)
-│   │   ├── views/             # 18 route views (16 authenticated panels + 2 auth flows)
+│   │   ├── views/             # 19 route views (17 authenticated panels + 2 auth flows)
 │   │   ├── App.vue            # Root application component with layout frame
 │   │   └── main.js            # Entry point initializing Vue, Vuetify, Pinia & Router
 │   ├── index.html             # Vite single-page application entry point
@@ -191,7 +191,7 @@ MicroLedger/
 │   ├── src/
 │   │   ├── config/            # Environment parsing and database connection pool
 │   │   ├── db/                # Knex migrations, seed runners, and role initialization
-│   │   │   ├── migrations/    # Versioned database schema migrations (16 tables)
+│   │   │   ├── migrations/    # Versioned database schema migrations (19 tables, 3 sequences)
 │   │   │   └── seeds/         # Authentic PC hardware & user seed scripts
 │   │   ├── middleware/        # JWT auth, role validation, rate limiting, error handling
 │   │   ├── modules/           # Feature modules (auth, products, sales, inventory, claims...)
@@ -262,7 +262,7 @@ Next, initialize the database and start the server:
 # Install backend dependencies
 npm install
 
-# Run Knex schema migrations (creates all 16 tables and indexes)
+# Run Knex schema migrations (creates all 19 tables, 3 sequences, and indexes)
 npm run migrate
 
 # Configure the restricted app_user role with append-only permissions

@@ -9,6 +9,8 @@
  */
 import SaleDetailDialog from '../components/sales/SaleDetailDialog.vue';
 import ReceiptDialog from '../components/pos/ReceiptDialog.vue';
+import SaleReturnDialog from '../components/returns/SaleReturnDialog.vue';
+import ReturnDetailDialog from '../components/returns/ReturnDetailDialog.vue';
 import SalesRegisterCard from '../components/sales/SalesRegisterCard.vue';
 import SalesSummaryCards from '../components/sales/SalesSummaryCards.vue';
 import { formatMoney } from '../utils/format.js';
@@ -53,6 +55,12 @@ const {
   voidSelectedSale,
   receiptDialogOpen,
   openReceipt,
+  returnDialogOpen,
+  returnSlipOpen,
+  selectedReturnDetail,
+  openReturnDialog,
+  openReturnSlip,
+  handleReturnSubmitted,
 } = useSales();
 
 /**
@@ -145,6 +153,18 @@ const headers = [
       @close="selectedSale = null"
       @void="voidSelectedSale"
       @print="openReceipt"
+      @process-return="openReturnDialog"
+      @view-return="openReturnSlip"
+    />
+    <SaleReturnDialog
+      v-model="returnDialogOpen"
+      :sale="selectedSale"
+      :is-admin="isAdmin"
+      @submitted="handleReturnSubmitted"
+    />
+    <ReturnDetailDialog
+      v-model="returnSlipOpen"
+      :return-record="selectedReturnDetail"
     />
     <ReceiptDialog
       v-model="receiptDialogOpen"

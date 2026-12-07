@@ -43,8 +43,8 @@ export async function seed(knex) {
     }
 
     const settings = [
-      { key: 'currency_code', value: JSON.stringify('USD') },
-      { key: 'currency_decimals', value: JSON.stringify(2) },
+      { key: 'currency_code', value: JSON.stringify('VND') },
+      { key: 'currency_decimals', value: JSON.stringify(0) },
       { key: 'time_zone', value: JSON.stringify('UTC') },
     ];
     for (const setting of settings) {

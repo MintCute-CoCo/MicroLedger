@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
+import { toMinorUnits } from '../../utils/format.js';
 
 /**
  * Composable managing real-time feeds: top products by revenue,
@@ -45,7 +46,7 @@ export function useDashboardFeeds() {
     const rawList = report.value.topProducts || [];
 
     return rawList.map((product) => {
-      const revenueCents = Number(product.revenue || 0) * 100;
+      const revenueCents = toMinorUnits(product.revenue);
 
       return {
         name: product.name,
@@ -93,7 +94,7 @@ export function useDashboardFeeds() {
       const rawSales = salesResult.value.items || [];
       recentSales.value = rawSales.map((sale) => {
         const isVoided = sale.status === 'voided';
-        const totalCents = Number(sale.total || 0) * 100;
+        const totalCents = toMinorUnits(sale.total);
 
         return {
           id: sale.id,

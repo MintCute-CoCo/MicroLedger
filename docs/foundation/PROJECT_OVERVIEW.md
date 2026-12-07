@@ -45,7 +45,7 @@ It is deliberately **not** an ERP, an accounting system or a repair-shop system.
 | Database | **PostgreSQL 16** (managed), node-postgres + Knex migrations |
 | Auth | App-managed username/password, argon2id (or bcrypt), JWT access + refresh cookie |
 | Excel/CSV | ExcelJS, server-side only, streaming |
-| Tests | Vitest, Supertest, Playwright |
+| Tests | Node.js native test runner (`node --test`), native `fetch` HTTP integration, and load-test scripts |
 | Hosting | Managed Node.js + managed PostgreSQL |
 
 ## 5. Key design principles

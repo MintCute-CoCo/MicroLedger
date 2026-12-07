@@ -17,7 +17,7 @@
 - Dashboard (static "Today / 7-Day" operational snapshot) and dedicated Sales Report (dynamic date-range filtering, dimensional aggregations, void transaction isolation)
 - Search and filter
 - Audit log
-- Store settings (currency code, decimals, store profile branding including name, address, phone; store time zone GMT+7 strictly managed at infrastructure level via container `TZ` environment variable)
+- Store settings (fixed single domestic currency `VND` with `0` decimals read-only; editable store profile branding including name, address, phone; store time zone GMT+7 strictly managed at infrastructure level via container `TZ` environment variable)
 
 ### Phase 2 — Should Have
 
@@ -30,10 +30,12 @@
 - Customer collection / completion status
 - Advanced (combined) filtering
 - Warranty report
+- **Product images (Phase 2.5 Scope Extension — Should Have):** Admin upload/replace/remove (JPEG/PNG/WebP, ≤ 2 MB, server-side re-encoded WebP), stored in persistent data directory (`PRODUCT_IMAGES_DIR`) with in-memory adapter for CI tests, backed up with DB snapshots, neutral icon fallback across Catalog & POS
+- **Partial returns and refunds (Phase 2.5 Scope Extension — Should Have):** Counter partial returns and manual offline refunds (`R-000001`) in append-only return tables without altering immutable sales/sale-items; Admin & Staff may restock good items with `return_restock` ledger entries; marking items `damaged` (non-resellable) is Admin-only; prorated discount/minor-unit caps; serial release on restock; refunds attributed to `returned_at` in reports
 
 ### Could Have (only if time remains)
 
-Barcode scanning · supplier purchase orders · product images · partial returns and refunds · unit-price override with Admin approval · advanced warranty workflows · warranty expiry notifications · advanced analytics including profit & margin calculations and cost-price tracking in sales reports (current release tracks units sold, subtotal, discounts, and net revenue).
+Barcode scanning · supplier purchase orders · unit-price override with Admin approval · advanced warranty workflows · warranty expiry notifications · advanced analytics including profit & margin calculations and cost-price tracking in sales reports (current release tracks units sold, subtotal, discounts, and net revenue).
 
 ## 2. Out of scope
 
@@ -56,7 +58,7 @@ Barcode scanning · supplier purchase orders · product images · partial return
 - Domain Adaptability & Reference Catalog: MicroLedger is built as a flexible retail POS and inventory platform. Database seeds and UAT scenarios model an authentic retail store fixture (using PC hardware as the primary reference domain: Intel, MSI, Corsair, WD, Kingston, authentic Vietnamese names and phone numbers). Random string hashes and Faker.js are banned.
 - Up to 10,000 products, about 500 sales per day, up to 5 concurrent users.
 - Existing Excel files are tabular and confirmed via verified PC hardware catalog templates (O-03 resolved).
-- Low-cost containerized hosting; limits confirmed and verified in staging/CI.
+- Low-cost containerized hosting; Render or container staging/production instances must mount a persistent volume for `PRODUCT_IMAGES_DIR` (spreadsheet uploads remain ephemeral in-memory via ExcelJS).
 
 ## 4. Phase exit criteria
 

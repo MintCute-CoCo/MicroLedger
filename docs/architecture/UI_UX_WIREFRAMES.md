@@ -12,7 +12,7 @@
 - **Zero Scoped Layout CSS Hacks**: Do not introduce ad-hoc CSS grids, fixed pixel layouts, or negative margin compensations.
 
 ### 1.2 Unified Vertical Alignment & Global Wrapper
-- To eliminate page jumps during navigation, all 16 authenticated application panels (plus 2 auth flow views, totaling 18 views in `client/src/router/index.js`) wrap their content inside an identical top-level container:
+- To eliminate page jumps during navigation, all 17 authenticated application panels (plus 2 auth flow views, totaling 19 views in `client/src/router/index.js`) wrap their content inside an identical top-level container:
   ```html
   <v-container fluid class="pa-4 pa-md-6">
   ```
@@ -336,6 +336,12 @@ flowchart TD
 | 2. With Supplier    (10 Oct 14:00 by stock_mgr) - Dispatched via Express Courier RMA #99102       |
 +---------------------------------------------------------------------------------------------------+
 ```
+
+---
+
+### 4.8 Product Images & Counter Partial Returns (Phase 2.5 Extension)
+- **Product Images:** Catalog rows (`ProductCatalogSection.vue`) and POS cards (`PosProductCatalog.vue`) render a rounded-square `v-avatar` (`36px` / `40px`) containing `<v-img cover>` when `imageUrl` is present, gracefully falling back to retail-neutral `mdi-package-variant-closed` whenever `imageUrl` is null or image loading fails (`@error`). Admin product modal (`ProductFormDialog.vue`) includes a flat outlined image card supporting file pick/preview (JPEG/PNG/WebP up to 2 MB) and removal, completely hidden/unauthorized for Staff.
+- **Counter Partial Returns & Offline Refunds:** Completed sales in `SaleDetailDialog.vue` display cumulative `returnedTotal`, `netTotal`, return badges (`Partially Returned` / `Fully Returned` using `warning` / `secondary` tonal chips), prior return slips (`R-000001`), and a **"Process return"** button (when remaining returnable qty > 0). `SaleReturnDialog.vue` lets Staff/Admin select return quantities per line, choose inventory disposition (`restock` for all users; `damaged` visible/enabled strictly for Admin), pick exact serial numbers on serial-tracked items, inspect prorated net refund caps, choose offline refund method (`cash`, `card`, `bank_transfer`, `other`), and check the manual payout confirmation box (*"Refund recorded offline — MicroLedger does not transfer funds or connect to a payment gateway"*).
 
 ---
 

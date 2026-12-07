@@ -56,6 +56,7 @@ export function useSalesReport({ group, reportData }) {
       { title: 'UNITS', key: 'quantity', align: 'end' },
       { title: 'SUBTOTAL', key: 'subtotal', align: 'end' },
       { title: 'DISCOUNT', key: 'discount', align: 'end' },
+      { title: 'REFUNDS', key: 'refunds', align: 'end' },
       { title: 'NET SALES', key: 'total', align: 'end' },
     ];
   });
@@ -68,22 +69,25 @@ export function useSalesReport({ group, reportData }) {
 
     const initialAccumulator = {
       quantity: 0,
-      subtotal: 0,
-      discount: 0,
-      total: 0,
+      subtotalCents: 0,
+      discountCents: 0,
+      refundCents: 0,
+      totalCents: 0,
     };
 
     return groups.reduce((acc, row) => {
       const units = Number(row.quantity || 0);
-      const subtotalCents = Number(row.subtotal || 0);
-      const discountCents = Number(row.discount || 0);
-      const totalCents = Number(row.total || 0);
+      const subtotalCents = toCents(row.subtotal);
+      const discountCents = toCents(row.discount);
+      const refundCents = toCents(row.refunds);
+      const totalCents = toCents(row.total);
 
       return {
         quantity: acc.quantity + units,
-        subtotal: acc.subtotal + subtotalCents,
-        discount: acc.discount + discountCents,
-        total: acc.total + totalCents,
+        subtotalCents: acc.subtotalCents + subtotalCents,
+        discountCents: acc.discountCents + discountCents,
+        refundCents: acc.refundCents + refundCents,
+        totalCents: acc.totalCents + totalCents,
       };
     }, initialAccumulator);
   });

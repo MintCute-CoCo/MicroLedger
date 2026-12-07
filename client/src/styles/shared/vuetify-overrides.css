@@ -127,3 +127,13 @@
   padding: 0 16px !important;
 }
 
+/* ResponsiveTable utility and mobile action target sizing */
+.overflow-wrap-anywhere {
+  overflow-wrap: anywhere;
+}
+
+.mobile-record-value .v-btn--icon {
+  min-width: 44px;
+  min-height: 44px;
+}
+

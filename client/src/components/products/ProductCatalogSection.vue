@@ -223,11 +223,17 @@ const emit = defineEmits([
         <div class="d-flex align-center ga-2">
           <v-avatar color="primary" variant="tonal" rounded="lg" size="36">
             <v-img
-              v-if="item.image || item.imageUrl || item.image_url"
-              :src="item.image || item.imageUrl || item.image_url"
+              v-if="item.imageUrl || item.image"
+              :src="item.imageUrl || item.image"
               cover
-              alt=""
-            />
+              :alt="item.name"
+            >
+              <template #error>
+                <div class="d-flex align-center justify-center w-100 h-100">
+                  <v-icon :icon="props.categoryIcon(item.category)" />
+                </div>
+              </template>
+            </v-img>
             <v-icon v-else :icon="props.categoryIcon(item.category)" />
           </v-avatar>
           <span class="text-body-2 font-weight-medium">{{ item.name }}</span>

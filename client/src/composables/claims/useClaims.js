@@ -103,6 +103,16 @@ export function useClaims() {
   });
 
   /**
+   * Updates claims filter object without child component prop mutation.
+   *
+   * @param {Object} nextFilters - Updated filter fields.
+   * @returns {void}
+   */
+  function updateFilters(nextFilters) {
+    Object.assign(filtersState.filters, nextFilters);
+  }
+
+  /**
    * Fetches paginated claim records from API matching current filters.
    */
   async function load() {
@@ -253,6 +263,7 @@ export function useClaims() {
     // Unified errors
     error,
     fieldErrors,
+    updateFilters,
   };
 }
 

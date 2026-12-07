@@ -16,4 +16,9 @@ backups/
 server/backups/*
 !server/backups/.gitkeep
 
+# Persistent Product Images Local Data Directory
+data/
+server/data/
+
+
 

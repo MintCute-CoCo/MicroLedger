@@ -9,6 +9,11 @@ import {
   parseSaleId,
   voidSaleController,
 } from './controller.js';
+import {
+  createReturnController,
+  listSaleReturnsController,
+  validateCreateReturn,
+} from '../returns/controller.js';
 import { saleCreateSchema, voidSaleSchema } from './schema.js';
 
 const router = Router();
@@ -74,6 +79,23 @@ router.post(
   validate(voidSaleSchema),
   voidSaleController
 );
+
+/**
+ * Route: POST /api/v1/sales/:id/returns
+ * Records a counter partial return & offline manual refund (Admin & Staff; damaged restricted to Admin).
+ */
+router.post(
+  '/:id/returns',
+  parseSaleId,
+  validateCreateReturn,
+  createReturnController
+);
+
+/**
+ * Route: GET /api/v1/sales/:id/returns
+ * Lists all partial returns processed against this sale.
+ */
+router.get('/:id/returns', parseSaleId, listSaleReturnsController);
 
 /**
  * Route: GET /api/v1/sales/:id

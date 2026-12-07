@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { apiRequest } from '../../api/client.js';
+import { apiRequest, resolveApiAssetUrl } from '../../api/client.js';
+import { toMinorUnits } from '../../utils/format.js';
 import { categoryIcon } from '../products/useProductsTable.js';
 
 /**
@@ -24,8 +25,7 @@ export function adaptProducts(rawItems) {
   }
 
   return rawItems.map((item) => {
-    const unitPriceNumber = Number(item.sellingPrice || 0);
-    const priceInCents = Math.round(unitPriceNumber * 100);
+    const priceInCents = toMinorUnits(item.sellingPrice);
 
     return {
       ...item,
@@ -35,7 +35,8 @@ export function adaptProducts(rawItems) {
       stock: item.stockQty ?? 0,
       reorder: item.reorderLevel ?? 0,
       tone: 'blue',
-      image: item.image || item.imageUrl || item.image_url || null,
+      imageUrl: resolveApiAssetUrl(item.imageUrl || item.image || item.image_url),
+      image: resolveApiAssetUrl(item.imageUrl || item.image || item.image_url),
     };
   });
 }

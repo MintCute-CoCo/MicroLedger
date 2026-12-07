@@ -43,7 +43,7 @@ function handleClose() {
     class="receipt-dialog-container"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-card v-if="receiptData" rounded="xl" variant="outlined" class="pa-0 overflow-hidden">
+    <v-card v-if="receiptData" rounded="xl" variant="outlined" class="bg-surface pa-0 overflow-hidden">
       <!-- On-Screen Dialog Header Actions (hidden during print) -->
       <div class="pa-4 bg-surface d-flex align-center justify-space-between border-b no-print">
         <div class="d-flex align-center ga-2">
@@ -81,14 +81,3 @@ function handleClose() {
     </v-card>
   </v-dialog>
 </template>
-
-<style scoped>
-/* Print Mode Optimization (@media print per AI_CONTEXT.md §11 print exception) */
-@media print {
-  .no-print,
-  :global(.v-overlay__scrim),
-  :global(.no-print) {
-    display: none !important;
-  }
-}
-</style>

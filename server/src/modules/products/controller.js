@@ -2,9 +2,12 @@ import { HttpError } from '../../utils/http-error.js';
 import {
   createProduct,
   getProduct,
+  getProductImageAsset,
   listProducts,
   lookupProducts,
+  removeProductImage,
   updateProduct,
+  uploadProductImage,
 } from './service.js';
 import { productListQuerySchema, productLookupQuerySchema } from './schema.js';
 
@@ -117,4 +120,60 @@ export async function updateProductController(req, res) {
 
   const updatedProduct = await updateProduct(actor, productId, updatePayload);
   return res.json(updatedProduct);
+}
+
+/**
+ * Handles HTTP POST /api/v1/products/:id/image requests.
+ * Validates, sanitizes, and attaches a product image (Admin only).
+ *
+ * @param {import('express').Request} req - Express request with multipart file buffer.
+ * @param {import('express').Response} res - Express response.
+ * @returns {Promise<import('express').Response>} JSON response with updated product metadata.
+ */
+export async function uploadProductImageController(req, res) {
+  const actor = req.user;
+  const productId = req.params.id;
+  const fileBuffer = req.file?.buffer;
+
+  const updatedProduct = await uploadProductImage(actor, productId, fileBuffer);
+  return res.json(updatedProduct);
+}
+
+/**
+ * Handles HTTP DELETE /api/v1/products/:id/image requests.
+ * Clears and deletes the stored product image asset (Admin only).
+ *
+ * @param {import('express').Request} req - Express request with product ID in params.
+ * @param {import('express').Response} res - Express response.
+ * @returns {Promise<import('express').Response>} JSON response with updated product metadata.
+ */
+export async function removeProductImageController(req, res) {
+  const actor = req.user;
+  const productId = req.params.id;
+
+  const updatedProduct = await removeProductImage(actor, productId);
+  return res.json(updatedProduct);
+}
+
+/**
+ * Handles HTTP GET /api/v1/products/images/:key requests.
+ * Streams sanitized WebP image bytes with strict anti-sniffing and CSP headers.
+ *
+ * @param {import('express').Request} req - Express request with image key in params.
+ * @param {import('express').Response} res - Express response.
+ * @returns {Promise<import('express').Response>} Binary WebP image response.
+ */
+export async function getProductImageController(req, res) {
+  const imageKey = req.params.key;
+  const binary = await getProductImageAsset(imageKey);
+
+  res.setHeader('Content-Type', 'image/webp');
+  res.setHeader('Content-Length', String(binary.length));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'");
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+
+  return res.status(200).send(binary);
 }

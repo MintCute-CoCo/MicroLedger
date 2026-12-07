@@ -8,7 +8,7 @@
 flowchart LR
   U["Admin / Staff<br/>(Desktop, Tablet, Mobile)"] -->|HTTPS| FE["Web Client (SPA)<br/>Vue 3 + Vuetify 3 on Vite"]
   FE -->|"HTTPS REST/JSON<br/>Bearer Access Token"| API["API Server<br/>Node.js 20 + Express 5"]
-  API -->|"SQL, Parameterized<br/>Knex / pg pool (app_user)"| DB[("PostgreSQL 16 Database<br/>(16 Relational Tables)")]
+  API -->|"SQL, Parameterized<br/>Knex / pg pool (app_user)"| DB[("PostgreSQL 16 Database<br/>(19 Relational Tables)")]
   BK["Scheduled Backup Utility<br/>scripts/backup-restore.js"] -->|"JSON snapshots (SHA-256 / AES-256-GCM), 7-day retention"| DB
 ```
 
@@ -16,8 +16,9 @@ flowchart LR
 |---|---|
 | **Web Client** | User interface presentation, routing, client-side input validation, responsive cart state, Vuetify 3 primitives. JWT access token held in memory only; refresh token managed via rotating `httpOnly` cookie. Enforces zero client-side business logic that the API does not independently validate. |
 | **API Server** | Authentication, role authorization, Zod schema validation, transactional domain services, streaming server-side Excel/CSV parsing and generation (ExcelJS), audit log writing, and reporting. |
-| **PostgreSQL 16** | Relational persistence, primary keys (`BIGINT GENERATED ALWAYS AS IDENTITY`), foreign key constraints, column CHECK constraints (`stock_qty >= 0`), trigram text search indexes (`pg_trgm`), and sequences for sale and claim numbering. |
-| **Backup Utility** | Scheduled 16-table deterministic JSON snapshots with SHA-256 checksums, AES-256-GCM encryption required in production, 7-day retention pruning, and isolated-schema disaster recovery restore verification drills (SRS-NFR-10). Keyed HMAC signatures are enforced during production restore (T-152). |
+| **PostgreSQL 16** | Relational persistence, primary keys (`BIGINT GENERATED ALWAYS AS IDENTITY`), foreign key constraints, column CHECK constraints (`stock_qty >= 0`), trigram text search indexes (`pg_trgm`), and sequences for sale, claim, and return numbering (`19` tables). |
+| **Product Images Store** | Persistent local data directory (`PRODUCT_IMAGES_DIR`, backed by persistent disk on Render/Docker staging/prod; in-memory adapter in CI) storing server-sanitized WebP product images (`SRS-IMG-01..07`). |
+| **Backup Utility** | Scheduled 19-table deterministic JSON snapshots with SHA-256 checksums, keyed HMAC / AES-256-GCM encryption required in production (`T-152`), pre-commit staged `PRODUCT_IMAGES_DIR` recovery (`T-162`), 7-day retention pruning, and isolated-schema disaster recovery drills (SRS-NFR-10). |
 
 > [!TIP]
 > **Interactive Standalone Visualizations & Deep-Dive Explainers:**
@@ -43,7 +44,7 @@ flowchart LR
    If zero rows are affected, the transaction immediately rolls back, preventing overselling.
 5. **Data Types & Timezone Standards**: Monetary values are strictly stored as `NUMERIC(12,2)`. Timestamps are stored in UTC as `TIMESTAMPTZ`. The store operating timezone (`Asia/Ho_Chi_Minh` / GMT+7) is anchored at the container infrastructure level via `TZ=Asia/Ho_Chi_Minh`. Dynamic database-driven timezone reconfiguration is prohibited.
 6. **Strict UI Component Primitives**: The web client strictly uses Vuetify 3 component primitives (`v-container`, `v-row`, `v-col`, `v-card`, `v-data-table` / `ResponsiveTable`, `v-btn`, `v-select`, etc.) for all layouts, grids, dialogs, and navigation. Raw HTML tables (`<table>`, `<tr>`, `<td>`) and custom scoped layout CSS hacks are banned.
-7. **Ephemeral File Handling**: Uploaded spreadsheet files (`.xlsx`, `.csv`) are processed in memory streams via ExcelJS and never written to the server's local filesystem.
+7. **Ephemeral Spreadsheet Uploads vs. Persistent Product Image Storage**: Uploaded spreadsheet files (`.xlsx`, `.csv`) are processed strictly in memory streams via ExcelJS and never written to the server's local filesystem. Product images are validated by magic bytes, re-encoded via `sharp` into WebP (max 800 × 800 px, metadata stripped), and stored in a dedicated persistent data directory (`PRODUCT_IMAGES_DIR` mounted on persistent disk in Render/Docker staging/production; `memory` driver in CI) backed up alongside database snapshots.
 8. **Configuration & Secrets**: All secrets (passwords, JWT secret keys, connection strings) are loaded exclusively from environment variables and never committed to Git.
 9. **Versioned Migrations**: Database schema modifications are managed via sequential Knex migrations in Git. Direct manual schema edits are prohibited.
 10. **Strict Two-Role Authorization**: The system enforces two roles: **Admin** and **Staff**. Staff API responses strictly omit `cost_price`, inventory valuations, and profit calculations.
@@ -179,7 +180,7 @@ sequenceDiagram
 | **Session Architecture** | Short-lived JWT access tokens (15-minute expiry) in memory; rotating refresh tokens in `httpOnly`, `SameSite=Lax` cookies. |
 | **RBAC Authorization** | Explicit per-endpoint role verification; server-side sanitizers scrub cost prices and profit margins from Staff responses. |
 | **Input Validation** | Strict Zod validation on request parameters, queries, and bodies; parameterized SQL queries only. |
-| **Database Isolation** | The runtime API connects via `app_user` with `UPDATE` and `DELETE` permanently revoked on `inventory_transactions` and `audit_logs`. |
+| **Database Isolation** | The runtime API connects via `app_user` with `UPDATE` and `DELETE` permanently revoked on `inventory_transactions`, `audit_logs`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials`. |
 | **Formula Injection Defense** | Server-side ExcelJS exports neutralize formula triggers (`=`, `+`, `-`, `@`, `\t`, `\r`). |
 | **Abuse Mitigation** | Express rate-limiting: 10 requests/min for login; 300 requests/min for general API routes. |
 
@@ -199,7 +200,7 @@ MicroLedger/
 │   │   ├── router/            # Route declarations and role-based navigation guards
 │   │   ├── stores/            # Pinia stores (auth, cart, notifications)
 │   │   ├── utils/             # Formatters for currency, dates, and status chips
-│   │   ├── views/             # 18 route views (16 authenticated panels + 2 auth views) adhering to Vuetify 3 primitives
+│   │   ├── views/             # 19 route views (17 authenticated panels + 2 auth views) adhering to Vuetify 3 primitives
 │   │   ├── App.vue            # Root navigation shell and application frame
 │   │   ├── main.js            # Frontend entry point
 │   │   └── styles.css         # Baseline typographic helpers (zero scoped CSS layout hacks)
@@ -210,7 +211,7 @@ MicroLedger/
 │   ├── src/
 │   │   ├── config/            # Environment variable parsing and connection settings
 │   │   ├── db/
-│   │   │   ├── migrations/    # Versioned Knex migrations (16 relational tables)
+│   │   │   ├── migrations/    # Versioned Knex migrations (19 relational tables, 3 sequences)
 │   │   │   ├── seeds/         # Authentic PC hardware & user seed scripts
 │   │   │   ├── create-app-role.js # Restricted app_user privilege configurator
 │   │   │   └── clean.js / reset.js # Database maintenance scripts
@@ -308,6 +309,6 @@ MicroLedger/
 
 #### 8. Disaster Recovery: Application-Level JSON Snapshots vs. Raw pg_dump / Cloud Backups
 - **Why Application-Level JSON Snapshots Were Chosen**:
-  The backup utility (`server/scripts/backup-restore.js`) extracts all 16 tables in deterministic foreign-key topological order. It produces self-contained JSON snapshots protected by SHA-256 checksums and AES-256-GCM encryption (`BACKUP_ENCRYPTION_KEY`), which is required for production backups. It also adds a keyed HMAC when a signing key is configured; production restore strictly rejects unauthenticated snapshots lacking verified HMAC signatures or AES-GCM encryption (T-152). This architecture enables isolated-schema disaster recovery drills without truncating or locking live store tables.
+  The backup utility (`server/scripts/backup-restore.js`) extracts all 19 relational tables in deterministic foreign-key topological order and archives local product images alongside the snapshot. It produces JSON snapshots protected by SHA-256 checksums and AES-256-GCM encryption (`BACKUP_ENCRYPTION_KEY`), which is required for production backup creation. It also adds a keyed HMAC when a signing key is configured; production restore currently accepts unsigned plaintext snapshots, so authentication enforcement remains open under T-152. This architecture enables isolated-schema disaster recovery drills without truncating or locking live store tables.
 - **Why Raw Cloud / Proprietary Dumps Were Rejected as Sole DR**:
   Raw `pg_dump` binary archives require PostgreSQL superuser access, external host binaries, and full database truncation to test recovery, preventing non-destructive restore drills during live store hours.

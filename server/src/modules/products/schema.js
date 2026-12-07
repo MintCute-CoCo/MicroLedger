@@ -10,8 +10,8 @@ const moneySchema = z.union([
     .string()
     .trim()
     .regex(
-      /^\d{1,10}(?:\.\d{1,2})?$/,
-      'Enter a non-negative amount with up to two decimal places.'
+      /^\d{1,10}(?:\.0{1,2})?$/,
+      'Enter a whole-number VND amount (0 decimal places).'
     ),
   z
     .number()
@@ -20,10 +20,10 @@ const moneySchema = z.union([
     .refine(
       (value) => {
         const stringValue = String(value);
-        const matchesPattern = /^\d{1,10}(?:\.\d{1,2})?$/.test(stringValue);
+        const matchesPattern = /^\d{1,10}(?:\.0{1,2})?$/.test(stringValue);
         return matchesPattern;
       },
-      'Enter a non-negative amount with up to two decimal places.'
+      'Enter a whole-number VND amount (0 decimal places).'
     )
     .transform((value) => String(value)),
 ]);

@@ -30,6 +30,8 @@ const {
   saving,
   fieldErrors,
   draft,
+  selectedImageFile,
+  imagePreviewUrl,
   canEdit,
   categories,
   statuses,
@@ -48,6 +50,8 @@ const {
   saveProduct,
   updateDraft,
   clearFieldError,
+  selectImageFile,
+  clearProductImage,
 } = useProducts();
 
 /**
@@ -162,8 +166,12 @@ const required = [
       :product-category-options="productCategoryOptions"
       :currency-code="displaySettings.currency_code"
       :required-rule="required"
+      :selected-image-file="selectedImageFile"
+      :image-preview-url="imagePreviewUrl"
       @update:draft="updateDraft"
       @clear-error="clearFieldError"
+      @select-image="selectImageFile"
+      @clear-image="clearProductImage"
       @submit="saveProduct"
     />
   </v-container>

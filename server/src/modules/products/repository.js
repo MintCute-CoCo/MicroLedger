@@ -150,6 +150,8 @@ export function listProductsQuery(trxOrDb, user, filters) {
     'p.reorder_level',
     'p.warranty_months',
     'p.tracks_serial',
+    'p.image_key',
+    'p.image_updated_at',
     'p.status',
     'p.created_at',
     'p.updated_at'
@@ -209,6 +211,8 @@ export function lookupProductsQuery(trxOrDb, queryText) {
       'p.selling_price',
       'p.stock_qty',
       'p.reorder_level',
+      'p.image_key',
+      'p.image_updated_at',
       'p.status'
     )
     .where('p.status', 'active')

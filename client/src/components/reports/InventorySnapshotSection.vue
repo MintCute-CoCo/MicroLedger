@@ -57,7 +57,7 @@ const props = defineProps({
     </ResponsiveTable>
 
     <v-card-text v-if="props.data.movements?.length">
-      <h3 class="text-subtitle-1 font-weight-bold">Stock movements</h3>
+      <h3 class="text-h6 font-weight-bold">Stock movements</h3>
       <ResponsiveTable
         :headers="props.movementHeaders"
         :items="props.data.movements"

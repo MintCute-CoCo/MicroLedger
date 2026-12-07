@@ -17,13 +17,13 @@ describe('Database Operations: Backup, 7-Day Retention & Restore Drill (SRS-NFR-
     await closeKnex();
   });
 
-  it('runs backup job covering all 16 tables and verifies 7-day retention & RPO/RTO thresholds', async () => {
-    assert.equal(TABLES.length, 16, 'Backup must cover all 16 system tables');
+  it('runs backup job covering all 19 tables and verifies 7-day retention & RPO/RTO thresholds', async () => {
+    assert.equal(TABLES.length, 19, 'Backup must cover all 19 system tables');
 
     const backupRes = await runBackup();
     assert.equal(backupRes.success, true);
     assert.ok(backupRes.durationMs < 5000, 'Backup must complete in under 5 seconds');
-    assert.equal(backupRes.tableCount, 16, 'Must back up all 16 database tables');
+    assert.equal(backupRes.tableCount, 19, 'Must back up all 19 database tables');
     backupFile = backupRes.filePath;
 
     // Test retention pruning function runs safely
@@ -37,11 +37,11 @@ describe('Database Operations: Backup, 7-Day Retention & Restore Drill (SRS-NFR-
     assert.ok(drillRes.rpoCompliance.includes('7-day retention active'));
   });
 
-  it('verifies restoreFromBackup successfully restores all 16 tables with sequence reset', async () => {
+  it('verifies restoreFromBackup successfully restores all 19 tables with sequence reset', async () => {
     assert.ok(backupFile, 'Backup file must exist from previous step');
     const restoreRes = await restoreFromBackup(backupFile);
     assert.equal(restoreRes.success, true);
-    assert.equal(restoreRes.tablesRestored, 16);
+    assert.equal(restoreRes.tablesRestored, 19);
     assert.ok(restoreRes.totalRows >= 0);
 
     // Verify that sale_no_seq and claim_no_seq generate values above existing max to prevent collision
@@ -82,9 +82,9 @@ describe('Database Operations: Backup, 7-Day Retention & Restore Drill (SRS-NFR-
       });
 
       assert.equal(restoreRes.success, true);
-      assert.equal(restoreRes.tablesRestored, 16);
+      assert.equal(restoreRes.tablesRestored, 19);
 
-      // Verify all 16 tables exist and are populated inside the isolated schema
+      // Verify all 19 tables exist and are populated inside the isolated schema
       for (const table of TABLES) {
         const countRes = await client.query(`SELECT COUNT(*)::int as count FROM "${isolatedSchema}"."${table}"`);
         assert.ok(countRes.rows[0].count >= 0, `Table ${table} in isolated schema must be queryable`);
@@ -363,6 +363,108 @@ describe('Database Operations: Backup, 7-Day Retention & Restore Drill (SRS-NFR-
       } else {
         delete process.env.ALLOW_DESTRUCTIVE_DB;
       }
+    }
+  });
+
+  it('rejects missing or corrupted product-image archives pre-flight and rolls back DB cleanly when image promotion fails (T-162)', async () => {
+    const originalImagesDir = process.env.PRODUCT_IMAGES_DIR;
+    const originalAllowDestructive = process.env.ALLOW_DESTRUCTIVE_DB;
+    const originalEncryptionKey = process.env.BACKUP_ENCRYPTION_KEY;
+    const originalJwtSecret = process.env.JWT_SECRET;
+    const tmpBase = './backups/test_t162_recovery';
+    const targetImagesDir = `${tmpBase}_images_target`;
+
+    await fs.rm(tmpBase + '.json', { force: true });
+    await fs.rm(tmpBase + '_images', { recursive: true, force: true });
+    await fs.rm(targetImagesDir, { recursive: true, force: true });
+    await fs.mkdir('./backups', { recursive: true });
+    await fs.mkdir(targetImagesDir, { recursive: true });
+    await fs.writeFile(`${targetImagesDir}/existing.webp`, Buffer.from('RIFF\x00\x00\x00\x00WEBPexisting'));
+
+    const emptyTables = {};
+    for (const t of TABLES) emptyTables[t] = [];
+    const tablesPayload = JSON.stringify(emptyTables);
+    const checksum = crypto.createHash('sha256').update(tablesPayload).digest('hex');
+
+    try {
+      process.env.ALLOW_DESTRUCTIVE_DB = 'true';
+      process.env.PRODUCT_IMAGES_DIR = targetImagesDir;
+      delete process.env.BACKUP_ENCRYPTION_KEY;
+      const signingKey = process.env.JWT_SECRET;
+      const hmac = signingKey
+        ? crypto.createHmac('sha256', signingKey).update(tablesPayload).digest('hex')
+        : undefined;
+
+      // 1. Snapshot claiming imageAssetsCount: 1 with missing _images folder fails pre-flight before DB touch
+      const missingArchivePath = `${tmpBase}.json`;
+      await fs.writeFile(
+        missingArchivePath,
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          tables: emptyTables,
+          checksum,
+          ...(hmac ? { hmac } : {}),
+          imageAssetsCount: 1,
+        }),
+        'utf-8'
+      );
+
+      await assert.rejects(
+        async () => {
+          await restoreFromBackup(missingArchivePath);
+        },
+        /expects 1 product image asset\(s\), but archive directory is missing/
+      );
+
+      // Existing target image directory must remain intact
+      const existingContent = await fs.readFile(`${targetImagesDir}/existing.webp`);
+      assert.ok(existingContent.toString().includes('existing'));
+
+      // 2. Corrupted WebP asset in _images fails staging validation before DB touch
+      await fs.mkdir(`${tmpBase}_images`, { recursive: true });
+      await fs.writeFile(`${tmpBase}_images/bad.webp`, Buffer.from('NOT_A_WEBP_HEADER_BYTES'));
+      await assert.rejects(
+        async () => {
+          await restoreFromBackup(missingArchivePath);
+        },
+        /corrupted WebP header/
+      );
+
+      // 3. Valid staged WebP asset + non-directory target path triggers failure before COMMIT -> DB rolls back cleanly
+      const validWebpHeader = Buffer.from('RIFF\x18\x00\x00\x00WEBPVP8 \x0c\x00\x00\x00\x00\x00\x00\x00');
+      await fs.writeFile(`${tmpBase}_images/bad.webp`, validWebpHeader);
+      const blockingFilePath = `${tmpBase}_blocking_file`;
+      await fs.writeFile(blockingFilePath, 'not-a-directory');
+      process.env.PRODUCT_IMAGES_DIR = blockingFilePath;
+
+      await assert.rejects(
+        async () => {
+          await restoreFromBackup(missingArchivePath);
+        },
+        /Target product images path is not a directory/
+      );
+
+      // Verify existing users in DB were NOT truncated because ROLLBACK executed before COMMIT
+      const { Client } = pg;
+      const checkClient = new Client({ connectionString: process.env.DATABASE_URL });
+      await checkClient.connect();
+      try {
+        const usersRes = await checkClient.query('SELECT COUNT(*)::int AS cnt FROM users');
+        assert.ok(usersRes.rows[0].cnt > 0, 'Users table must remain intact after pre-commit rollback');
+      } finally {
+        await checkClient.end();
+      }
+    } finally {
+      await fs.rm(tmpBase + '.json', { force: true });
+      await fs.rm(tmpBase + '_images', { recursive: true, force: true });
+      await fs.rm(tmpBase + '_blocking_file', { force: true });
+      await fs.rm(targetImagesDir, { recursive: true, force: true });
+      if (originalImagesDir !== undefined) process.env.PRODUCT_IMAGES_DIR = originalImagesDir;
+      else delete process.env.PRODUCT_IMAGES_DIR;
+      if (originalEncryptionKey !== undefined) process.env.BACKUP_ENCRYPTION_KEY = originalEncryptionKey;
+      if (originalJwtSecret !== undefined) process.env.JWT_SECRET = originalJwtSecret;
+      if (originalAllowDestructive !== undefined) process.env.ALLOW_DESTRUCTIVE_DB = originalAllowDestructive;
+      else delete process.env.ALLOW_DESTRUCTIVE_DB;
     }
   });
 });

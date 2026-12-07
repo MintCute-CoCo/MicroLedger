@@ -42,7 +42,8 @@ export async function fetchProductsExportRows(db, query, includeCostPrice = fals
     'p.selling_price',
     'p.stock_qty',
     'p.reorder_level',
-    'p.status'
+    'p.status',
+    db.raw("CASE WHEN p.image_key IS NOT NULL THEN 'Yes' ELSE 'No' END as has_image")
   );
 
   // Include cost price only when explicitly requested (e.g., inventory exports for Admin)
@@ -111,13 +112,21 @@ export async function fetchProductsExportRows(db, query, includeCostPrice = fals
  * @returns {Promise<Array<Object>>} List of sales records up to 50,001 rows.
  */
 export async function fetchSalesExportRows(db, query, timeZone) {
+  const returnSummary = db('sale_returns')
+    .select('sale_id')
+    .sum('refund_amount as returned_total')
+    .count('id as return_count')
+    .groupBy('sale_id')
+    .as('rs');
+
   const builder = db('sales as s');
 
-  // Join customers and staff users
+  // Join customers, staff users, and aggregated return totals
   builder.leftJoin('customers as c', 'c.id', 's.customer_id');
   builder.join('users as u', 'u.id', 's.user_id');
+  builder.leftJoin(returnSummary, 'rs.sale_id', 's.id');
 
-  // Select standard sale attributes
+  // Select standard sale attributes plus return summary columns
   builder.select(
     's.sale_no',
     's.sold_at',
@@ -127,6 +136,11 @@ export async function fetchSalesExportRows(db, query, timeZone) {
     's.subtotal',
     's.discount_amount',
     's.total',
+    db.raw('round(coalesce(rs.returned_total, 0), 2)::text as returned_total'),
+    db.raw('round(greatest(s.total - coalesce(rs.returned_total, 0), 0), 2)::text as net_total'),
+    db.raw(
+      "CASE WHEN coalesce(rs.return_count, 0) = 0 THEN 'none' WHEN coalesce(rs.returned_total, 0) >= s.total AND s.total > 0 THEN 'fully_returned' ELSE 'partially_returned' END as return_status"
+    ),
     's.status'
   );
 
@@ -186,6 +200,72 @@ export async function fetchSalesExportRows(db, query, timeZone) {
 
   const rows = await builder;
   return rows;
+}
+
+/**
+ * Extracts partial return records for dataset export.
+ *
+ * @param {import('knex').Knex | import('knex').Knex.Transaction} db - Knex database or transaction instance.
+ * @param {Object} query - Validated search and filter parameters.
+ * @param {string} timeZone - Configured store time zone.
+ * @returns {Promise<Array<Object>>} List of return records up to 50,001 rows.
+ */
+export async function fetchReturnsExportRows(db, query, timeZone) {
+  const builder = db('sale_returns as sr')
+    .join('sales as s', 's.id', 'sr.sale_id')
+    .leftJoin('customers as c', 'c.id', 's.customer_id')
+    .join('users as u', 'u.id', 'sr.user_id')
+    .select(
+      'sr.return_no',
+      's.sale_no',
+      'sr.returned_at',
+      'c.name as customer',
+      'u.full_name as staff',
+      'sr.refund_method',
+      'sr.refund_amount',
+      'sr.refund_reference',
+      'sr.reason'
+    );
+
+  if (query.from) {
+    builder.where('sr.returned_at', '>=', query.from);
+  }
+  if (query.to) {
+    builder.where('sr.returned_at', '<=', query.to);
+  }
+  if (query.from_date) {
+    builder.whereRaw('(sr.returned_at AT TIME ZONE ?)::date >= ?::date', [timeZone, query.from_date]);
+  }
+  if (query.to_date) {
+    builder.whereRaw('(sr.returned_at AT TIME ZONE ?)::date <= ?::date', [timeZone, query.to_date]);
+  }
+  if (query.user_id) {
+    builder.where('sr.user_id', query.user_id);
+  }
+  if (query.customer_id) {
+    builder.where('s.customer_id', query.customer_id);
+  }
+  if (query.payment_method) {
+    builder.where('sr.refund_method', query.payment_method);
+  }
+  if (query.q) {
+    const escapedTerm = query.q.replace(/[\\%_]/g, '\\$&');
+    const searchPattern = `%${escapedTerm}%`;
+    builder.where((subquery) => {
+      subquery
+        .whereRaw("sr.return_no ILIKE ? ESCAPE E'\\\\'", [searchPattern])
+        .orWhereRaw("s.sale_no ILIKE ? ESCAPE E'\\\\'", [searchPattern])
+        .orWhereRaw("c.name ILIKE ? ESCAPE E'\\\\'", [searchPattern])
+        .orWhereRaw("u.full_name ILIKE ? ESCAPE E'\\\\'", [searchPattern])
+        .orWhereRaw("sr.reason ILIKE ? ESCAPE E'\\\\'", [searchPattern]);
+    });
+  }
+
+  builder.orderBy('sr.returned_at', 'desc');
+  builder.orderBy('sr.id', 'desc');
+  builder.limit(50001);
+
+  return builder;
 }
 
 /**

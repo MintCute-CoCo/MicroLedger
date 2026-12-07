@@ -1,10 +1,17 @@
 import { HttpError } from '../../utils/http-error.js';
 import {
+  allocateSaleNetLineTotalsMinor,
+  listSaleReturns,
+} from '../returns/service.js';
+import {
   deductStock,
   findActiveWarrantyClaimForSaleItems,
+  findExistingReturnForSale,
   findSaleById,
   findSaleByIdempotencyKey,
   findSaleCustomer,
+  findSaleItemSerialsWithReturnStatus,
+  findSaleReturnBreakdown,
   findStoreTimeZone,
   getSaleStartDate,
   insertSale,
@@ -64,12 +71,19 @@ function fromMinorUnits(amount) {
 }
 
 /**
- * Transforms a raw sale item row into a standardized public representation.
+ * Transforms a raw sale item row into a standardized public representation with returnability metadata.
  *
  * @param {Object} row - Raw sale item database record.
+ * @param {Object} [returnInfo] - Aggregated return and serial data for the line item.
  * @returns {Object} Cleaned sale item object.
  */
-function publicItem(row) {
+function publicItem(row, returnInfo = {}) {
+  const returnedQty = Number(returnInfo.returnedQty ?? 0);
+  const remainingQty = Math.max(0, Number(row.quantity) - returnedQty);
+  const netLineTotalMinor = returnInfo.netLineTotalMinor ?? toMinorUnits(row.line_total);
+  const refundedMinor = Number(returnInfo.refundedMinor ?? 0);
+  const remainingRefundableMinor = Math.max(0, netLineTotalMinor - refundedMinor);
+
   return {
     id: String(row.id),
     productId: String(row.product_id),
@@ -78,6 +92,13 @@ function publicItem(row) {
     quantity: row.quantity,
     unitPrice: row.unit_price,
     lineTotal: row.line_total,
+    tracksSerial: Boolean(row.tracks_serial),
+    warrantyMonths: Number(row.warranty_months ?? 0),
+    returnedQty,
+    remainingQty,
+    netLineTotal: fromMinorUnits(netLineTotalMinor),
+    remainingRefundable: fromMinorUnits(remainingRefundableMinor),
+    serials: returnInfo.serials ?? [],
   };
 }
 
@@ -86,13 +107,33 @@ function publicItem(row) {
  *
  * @param {Object} row - Raw sale header database record.
  * @param {Array<Object>} [items=[]] - Formatted line items.
+ * @param {Object} [extra={}] - Optional precomputed return summary and return history list.
  * @returns {Object} Cleaned sale object.
  */
-function publicSale(row, items = []) {
+function publicSale(row, items = [], extra = {}) {
   const customerId = row.customer_id === null ? null : String(row.customer_id);
   const customerName = row.customer_name ?? 'Walk-in';
+  const saleTotalMinor = toMinorUnits(row.total);
+  const returnedTotalMinor =
+    extra.returnedTotalMinor !== undefined
+      ? extra.returnedTotalMinor
+      : toMinorUnits(row.returned_total ?? '0');
+  const netTotalMinor = Math.max(0, saleTotalMinor - returnedTotalMinor);
+  const returnCount =
+    extra.returnCount !== undefined ? extra.returnCount : Number(row.return_count ?? 0);
 
-  return {
+  let returnStatus = extra.returnStatus;
+  if (!returnStatus) {
+    if (returnCount === 0) {
+      returnStatus = 'none';
+    } else if (returnedTotalMinor >= saleTotalMinor && saleTotalMinor > 0) {
+      returnStatus = 'fully_returned';
+    } else {
+      returnStatus = 'partially_returned';
+    }
+  }
+
+  const result = {
     id: String(row.id),
     saleNo: row.sale_no,
     soldAt: row.sold_at,
@@ -104,26 +145,107 @@ function publicSale(row, items = []) {
     subtotal: row.subtotal,
     discountAmount: row.discount_amount,
     total: row.total,
+    returnedTotal: fromMinorUnits(returnedTotalMinor),
+    netTotal: fromMinorUnits(netTotalMinor),
+    returnCount,
+    returnStatus,
     paymentMethod: row.payment_method,
     status: row.status,
     voidReason: row.void_reason ?? null,
     items,
   };
+
+  if (extra.returns !== undefined) {
+    result.returns = extra.returns;
+  }
+
+  return result;
 }
 
 /**
- * Retrieves a complete sale record including all of its line item snapshots.
+ * Retrieves a complete sale record including line items, serial return status, and return history.
  *
- * @param {import('knex').Knex|import('knex').Knex.Transaction} trxOrDb - Database client or transaction.
+ * @param {import('knex').Knex|import('knex').Knex.Transaction|null} trxOrDb - Database client or transaction.
  * @param {number|string} id - Sale primary key.
+ * @param {boolean} [includeReturns=false] - Whether to include nested return history records.
  * @returns {Promise<Object>} Full public sale object.
  */
-async function saleWithItems(trxOrDb, id) {
+async function saleWithItems(trxOrDb, id, includeReturns = false) {
   const saleRecord = await saleDetailsQuery(trxOrDb, id);
   const itemRows = await saleItems(trxOrDb, id);
-  const formattedItems = itemRows.map(publicItem);
+  const itemIds = itemRows.map((item) => item.id);
 
-  return publicSale(saleRecord, formattedItems);
+  const [serialRows, breakdownRows] = await Promise.all([
+    findSaleItemSerialsWithReturnStatus(trxOrDb, itemIds),
+    findSaleReturnBreakdown(trxOrDb, id),
+  ]);
+
+  const saleDiscountMinor = toMinorUnits(saleRecord.discount_amount);
+  const netByItemId = allocateSaleNetLineTotalsMinor(itemRows, saleDiscountMinor);
+
+  const serialsByItemId = new Map();
+  for (const serial of serialRows) {
+    const key = String(serial.sale_item_id);
+    if (!serialsByItemId.has(key)) {
+      serialsByItemId.set(key, []);
+    }
+    serialsByItemId.get(key).push({
+      id: String(serial.id),
+      serialNo: serial.serial_no,
+      released: Boolean(serial.released_at),
+      returned: Boolean(serial.returned),
+    });
+  }
+
+  const returnAggByItemId = new Map();
+  let totalReturnedMinor = 0;
+  for (const entry of breakdownRows) {
+    const key = String(entry.sale_item_id);
+    const current = returnAggByItemId.get(key) || { returnedQty: 0, refundedMinor: 0 };
+    const lineRefundMinor = toMinorUnits(entry.refund_amount);
+
+    current.returnedQty += Number(entry.quantity);
+    current.refundedMinor += lineRefundMinor;
+    returnAggByItemId.set(key, current);
+    totalReturnedMinor += lineRefundMinor;
+  }
+
+  let totalReturnedQty = 0;
+  let totalRemainingQty = 0;
+
+  const formattedItems = itemRows.map((row) => {
+    const key = String(row.id);
+    const agg = returnAggByItemId.get(key) || { returnedQty: 0, refundedMinor: 0 };
+    const netLineTotalMinor = netByItemId.get(key) ?? toMinorUnits(row.line_total);
+    const formatted = publicItem(row, {
+      returnedQty: agg.returnedQty,
+      refundedMinor: agg.refundedMinor,
+      netLineTotalMinor,
+      serials: serialsByItemId.get(key) || [],
+    });
+
+    totalReturnedQty += formatted.returnedQty;
+    totalRemainingQty += formatted.remainingQty;
+    return formatted;
+  });
+
+  const returnsList = includeReturns && !trxOrDb ? await listSaleReturns(id) : undefined;
+  const returnCount =
+    returnsList !== undefined
+      ? returnsList.length
+      : Number(breakdownRows.length > 0 ? 1 : 0);
+
+  let returnStatus = 'none';
+  if (totalReturnedQty > 0) {
+    returnStatus = totalRemainingQty === 0 ? 'fully_returned' : 'partially_returned';
+  }
+
+  return publicSale(saleRecord, formattedItems, {
+    returnedTotalMinor: totalReturnedMinor,
+    returnCount,
+    returnStatus,
+    returns: returnsList,
+  });
 }
 
 /**
@@ -402,10 +524,7 @@ export async function completeSale(user, input, idempotencyKey) {
             customer_id: input.customerId ?? null,
             serial_no: serialNo,
             start_date: startDate,
-            expiry_date: trx.raw("?::date + (?::text || ' months')::interval", [
-              startDate,
-              warrantyMonths,
-            ]),
+            warranty_months: warrantyMonths,
             source: 'sale',
           }));
           await insertSaleWarranties(trx, warrantyRecords);
@@ -488,7 +607,7 @@ export async function getSale(id) {
     throw new HttpError(404, 'SALE_NOT_FOUND', 'Sale not found.');
   }
 
-  return await saleWithItems(null, id);
+  return await saleWithItems(null, id, true);
 }
 
 /**
@@ -511,6 +630,15 @@ export async function voidSale(actor, id, reason) {
 
     if (sale.status === 'voided') {
       throw stockError('SALE_ALREADY_VOIDED', 'This sale has already been voided.');
+    }
+
+    // Guard: Prevent whole-sale voiding if partial returns already exist (SRS-VOID-05)
+    const existingReturn = await findExistingReturnForSale(trx, id);
+    if (existingReturn) {
+      throw stockError(
+        'SALE_HAS_RETURNS',
+        'A sale with recorded returns cannot be voided.'
+      );
     }
 
     // Retrieve line items
