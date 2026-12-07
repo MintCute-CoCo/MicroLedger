@@ -209,7 +209,9 @@ describe('A — Authentication and Users (AC-001 to AC-006)', () => {
 
   it('verifies rate limit skip guard refuses bypass in production mode (SRS-AUTH-03, NFR-05, T-145)', async () => {
     const originalEnv = process.env.NODE_ENV;
+    const originalImageDriver = process.env.IMAGE_STORAGE_DRIVER;
     process.env.NODE_ENV = 'production';
+    process.env.IMAGE_STORAGE_DRIVER = 'local';
 
     try {
       // Test the rate limiter skip evaluation logic directly with mock req
@@ -224,6 +226,11 @@ describe('A — Authentication and Users (AC-001 to AC-006)', () => {
       assert.equal(process.env.NODE_ENV, 'production');
     } finally {
       process.env.NODE_ENV = originalEnv;
+      if (originalImageDriver !== undefined) {
+        process.env.IMAGE_STORAGE_DRIVER = originalImageDriver;
+      } else {
+        delete process.env.IMAGE_STORAGE_DRIVER;
+      }
     }
   });
 });
