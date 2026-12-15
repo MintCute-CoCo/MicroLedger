@@ -1,3 +1,4 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
 import { requireDatabase } from '../../db/knex.js';
 
 /**
@@ -26,7 +27,7 @@ export async function runInTransaction(callback) {
  * @returns {Promise<string>} Configured IANA time zone identifier from infrastructure TZ, defaulting to 'UTC'.
  */
 export async function findStoreTimeZone(_trxOrDb) {
-  return process.env.TZ || 'UTC';
+  return getStoreTimeZone();
 }
 
 /**

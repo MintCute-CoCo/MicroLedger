@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
+import { validateBody as validate } from '../../middleware/validate.js';
 import { HttpError } from '../../utils/http-error.js';
 import {
   createCategoryController,
@@ -21,49 +22,6 @@ const router = Router();
 
 // Enforce authentication on all category routes
 router.use(authenticate);
-
-/**
- * Express middleware factory that validates request body payloads against a Zod schema.
- *
- * Purpose:
- * Enforces input data contracts prior to invoking controller logic.
- * If validation fails, extracts field-level issue paths and messages, passing an HttpError 422
- * to the error handler. If valid, attaches the sanitized data to req.body.
- *
- * @param {import('zod').ZodSchema} schema - Zod validation schema.
- * @returns {import('express').RequestHandler} Express middleware handler.
- */
-function validate(schema) {
-  return (req, _res, next) => {
-    // 1. Validate incoming request body
-    const parseResult = schema.safeParse(req.body);
-
-    // 2. Reject request if validation fails
-    if (!parseResult.success) {
-      const errorIssues = parseResult.error.issues;
-      const formattedDetails = errorIssues.map((issue) => {
-        const fieldPath = issue.path.join('.');
-        const issueMessage = issue.message;
-        return {
-          field: fieldPath,
-          message: issueMessage,
-        };
-      });
-
-      const validationError = new HttpError(
-        422,
-        'VALIDATION_FAILED',
-        'Check the submitted fields.',
-        formattedDetails
-      );
-      return next(validationError);
-    }
-
-    // 3. Assign sanitized data to req.body and proceed
-    req.body = parseResult.data;
-    return next();
-  };
-}
 
 /**
  * Express middleware that validates the URL parameter category ID.

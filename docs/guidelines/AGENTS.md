@@ -21,7 +21,7 @@ Use the following categorized documents according to the task:
 ### 2. Requirements & specifications (`docs/requirements/`)
 - `docs/requirements/SRS.md` — Software requirements specification (authoritative).
 - `docs/requirements/USER_STORIES.md` — User stories and user needs.
-- `docs/requirements/ACCEPTANCE_CRITERIA.md` — BDD criteria (AC-001 through AC-043).
+- `docs/requirements/ACCEPTANCE_CRITERIA.md` — BDD criteria (AC-001 through AC-053).
 - `docs/requirements/USER_ROLES.md` — User roles, permissions, and responsibilities.
 - `docs/requirements/PRD_ALIGNMENT.md` — Traceability between PRD v3.1, BRD v3.1, and SRS Appendix A.
 

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
-import { HttpError } from '../../utils/http-error.js';
+import { validateBody as validate } from '../../middleware/validate.js';
 import {
   completeSaleController,
   getSaleController,
@@ -17,33 +17,6 @@ import {
 import { saleCreateSchema, voidSaleSchema } from './schema.js';
 
 const router = Router();
-
-/**
- * Higher-order middleware factory that validates request body payloads against a Zod schema.
- * Formats any validation failures into standard MicroLedger 422 HTTP responses.
- *
- * @param {import('zod').ZodSchema} schema - Zod schema to enforce on req.body.
- * @returns {import('express').RequestHandler} Express request handler middleware.
- */
-function validate(schema) {
-  return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-
-    if (!result.success) {
-      const errorIssues = result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      }));
-
-      return next(
-        new HttpError(422, 'VALIDATION_FAILED', 'Check the submitted fields.', errorIssues)
-      );
-    }
-
-    req.body = result.data;
-    return next();
-  };
-}
 
 /**
  * All sales endpoints require an active authenticated user session.

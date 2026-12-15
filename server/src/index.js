@@ -12,19 +12,22 @@
 import { createServer } from 'node:http';
 import { app } from './app.js';
 import { config } from './config/env.js';
+import { db } from './db/knex.js';
+import { createGracefulShutdown } from './shutdown.js';
 
 const server = createServer(app);
 server.listen(config.PORT, () => {
   process.stdout.write(`MicroLedger API listening on port ${config.PORT}\n`);
 });
 
+const handleShutdown = createGracefulShutdown({
+  server,
+  db,
+  timeoutMs: 10000,
+});
+
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    server.close((error) => {
-      if (error) {
-        process.stderr.write('Failed to close the HTTP server cleanly.\n');
-        process.exitCode = 1;
-      }
-    });
+    void handleShutdown(signal);
   });
 }

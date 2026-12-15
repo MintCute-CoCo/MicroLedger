@@ -32,7 +32,7 @@ const {
 
 <template>
   <v-container fluid class="pa-4 pa-md-6">
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">CATALOG</div>
         <h1 class="text-h5 font-weight-bold">Import products</h1>

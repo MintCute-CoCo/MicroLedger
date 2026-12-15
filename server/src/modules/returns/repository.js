@@ -1,3 +1,4 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
 import { requireDatabase } from '../../db/knex.js';
 
 /**
@@ -281,7 +282,7 @@ export async function findStoreCurrencyDecimals(_trxOrDb) {
  * @returns {string} Store IANA time zone.
  */
 export function findStoreTimeZone() {
-  return process.env.TZ || 'UTC';
+  return getStoreTimeZone();
 }
 
 /**

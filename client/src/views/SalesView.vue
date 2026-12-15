@@ -82,7 +82,7 @@ const headers = [
 <template>
   <v-container fluid class="pa-4 pa-md-6 sales-page">
     <!-- Header Section with actions -->
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">TRANSACTIONS</div>
         <h1 class="text-h5 font-weight-bold">Sales</h1>

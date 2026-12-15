@@ -399,14 +399,14 @@ MicroLedger includes a comprehensive 25-document engineering and specification s
 | **Architecture** | [UI/UX Wireframes](docs/architecture/UI_UX_WIREFRAMES.md) | Screen layouts, responsive breakpoint behaviors, and navigation specs |
 | **Requirements** | [Software Requirements (SRS)](docs/requirements/SRS.md) | Authoritative, formal software requirements specification (SRS v1.0) |
 | **Requirements** | [User Roles & Permissions](docs/requirements/USER_ROLES.md) | Granular Admin vs Staff RBAC matrix and cost-masking definitions |
-| **Requirements** | [Acceptance Criteria](docs/requirements/ACCEPTANCE_CRITERIA.md) | BDD Given/When/Then criteria for all core features (AC-001..AC-043) |
+| **Requirements** | [Acceptance Criteria](docs/requirements/ACCEPTANCE_CRITERIA.md) | BDD Given/When/Then criteria for all core, warranty, and Phase 2.5 features (AC-001..AC-053) |
 | **Requirements** | [PRD Alignment Matrix](docs/requirements/PRD_ALIGNMENT.md) | Bidirectional traceability between PRD v3.1, BRD v3.1, and SRS Appendix A |
 | **Foundation** | [Project Overview](docs/foundation/PROJECT_OVERVIEW.md) | High-level summary, retail store context, and document map |
 | **Foundation** | [Business Requirements (BSR)](docs/foundation/BSR.md) | Business rationale, user workflows, and architectural decisions D-01..D-25 |
 | **Foundation** | [Project Scope](docs/foundation/SCOPE.md) | In-scope vs out-of-scope boundaries |
 | **Management** | [Project Status](docs/management/STATUS.md) | Current verification status, frontend refactoring notes, and active tasks |
 | **Management** | [Development Roadmap](docs/management/DEVELOPMENT_ROADMAP.md) | Milestones (M0..M4), phased deliverables, and sprint progression |
-| **Management** | [Task Backlog](docs/management/TASK_BACKLOG.md) | Epic breakdowns and granular task tracking (T-001 through T-117) |
+| **Management** | [Task Backlog](docs/management/TASK_BACKLOG.md) | Epic breakdowns and granular task tracking (T-001 through T-173) |
 | **Management** | [Definition of Done](docs/management/DEFINITION_OF_DONE.md) | Verification criteria required for task sign-off |
 | **Verification** | [UAT Setup & Seed Guide](docs/verification/UAT_SETUP.md) | Acceptance test scripts and 500-item catalog deployment guide |
 | **Verification** | [UAT Script & Report](docs/verification/UAT_SCRIPT.md) | End-to-end UAT scenarios and System Usability Scale (SUS 90.0) |

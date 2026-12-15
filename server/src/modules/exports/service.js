@@ -10,57 +10,12 @@ import {
   findStoreTimeZone,
   writeExportAudit,
 } from './repository.js';
-
-/**
- * Neutralizes potential formula injection in exported cell values.
- *
- * Purpose:
- * Prevents CSV / Spreadsheet Formula Injection (CWE-1236).
- * Prepends a single quote (`'`) if a string begins with dangerous formula execution
- * characters: '=', '+', '-', '@', horizontal tab, or carriage return.
- *
- * @param {*} value - Cell value to inspect and sanitize.
- * @returns {*} Sanitized cell value.
- */
-function neutralizeFormulaInjection(value) {
-  if (typeof value !== 'string') {
-    return value;
-  }
-
-  // Regex matching formula trigger characters at start of string
-  const formulaTriggerRegex = /^[=+\-@\t\r]/;
-  const isFormulaTrigger = formulaTriggerRegex.test(value);
-
-  if (isFormulaTrigger) {
-    const neutralizedValue = `'${value}`;
-    return neutralizedValue;
-  }
-
-  return value;
-}
-
-/**
- * Formats an individual cell value for CSV output.
- *
- * Purpose:
- * Sanitizes against formula injection, escapes inner double quotes by doubling them,
- * and surrounds the result with quotation marks.
- *
- * @param {*} value - Raw value to serialize.
- * @returns {string} Quoted, escaped CSV cell string.
- */
-function formatCsvCell(value) {
-  const safeValue = neutralizeFormulaInjection(value);
-
-  let rawString = '';
-  if (safeValue !== null && safeValue !== undefined) {
-    rawString = String(safeValue);
-  }
-
-  const escapedQuotes = rawString.replace(/"/g, '""');
-  const formattedCell = `"${escapedQuotes}"`;
-  return formattedCell;
-}
+import {
+  formatCsvCell,
+  neutralizeFormulaInjection,
+  writeCsvToStream,
+  writeXlsxToStream,
+} from './stream-writer.js';
 
 /**
  * Queries database records for the requested export type, enforcing date constraints and row limits.
@@ -125,43 +80,18 @@ async function getExportRows(type, query, db) {
 }
 
 /**
- * Builds a dataset export file in CSV or XLSX format.
+ * Resolves ordered column headers for a dataset export.
  *
- * Purpose:
- * Coordinates fetching dataset rows, neutralizes formula injection, logs an audit entry,
- * and formats the output into a downloadable CSV or Excel spreadsheet buffer.
- *
- * @param {Object} user - The authenticated Admin user performing the export.
- * @param {string} type - Dataset identifier ('products', 'inventory', 'sales', 'claims').
- * @param {Object} query - Validated query options and filters.
- * @returns {Promise<{content: Buffer, type: string, filename: string}>} File content buffer and metadata.
+ * @param {string} type - Dataset identifier.
+ * @param {Array<Object>} rows - Exported dataset rows.
+ * @returns {Array<string>} Ordered column names.
  */
-export async function buildExport(user, type, query) {
-  const db = requireDatabase();
-
-  // 1. Fetch filtered dataset rows
-  const rows = await getExportRows(type, query, db);
-
-  // 2. Record security audit trail entry documenting the export action
-  const auditDetails = {
-    type: type,
-    filters: query,
-    row_count: rows.length,
-  };
-  await writeExportAudit(db, {
-    userId: user.id,
-    action: 'data.exported',
-    entityType: 'export',
-    details: auditDetails,
-  });
-
-  // 3. Determine column headers (from rows, or default headers if rows is empty)
-  let headers;
+function resolveDatasetHeaders(type, rows) {
   if (rows.length > 0) {
-    const firstRow = rows[0];
-    headers = Object.keys(firstRow);
-  } else if (type === 'sales') {
-    headers = [
+    return Object.keys(rows[0]);
+  }
+  if (type === 'sales') {
+    return [
       'sale_no',
       'sold_at',
       'customer',
@@ -175,8 +105,9 @@ export async function buildExport(user, type, query) {
       'return_status',
       'status',
     ];
-  } else if (type === 'returns') {
-    headers = [
+  }
+  if (type === 'returns') {
+    return [
       'return_no',
       'sale_no',
       'returned_at',
@@ -187,8 +118,9 @@ export async function buildExport(user, type, query) {
       'refund_reference',
       'reason',
     ];
-  } else if (type === 'claims') {
-    headers = [
+  }
+  if (type === 'claims') {
+    return [
       'claim_no',
       'claim_date',
       'status',
@@ -203,76 +135,67 @@ export async function buildExport(user, type, query) {
       'resolution',
       'notes',
     ];
-  } else {
-    headers = [
-      'sku',
-      'name',
-      'category',
-      'unit',
-      'selling_price',
-      'stock_qty',
-      'reorder_level',
-      'status',
-      'has_image',
-    ];
+  }
+  return [
+    'sku',
+    'name',
+    'category',
+    'unit',
+    'selling_price',
+    'stock_qty',
+    'reorder_level',
+    'status',
+    'has_image',
+  ];
+}
+
+/**
+ * Streams a dataset export directly to the HTTP response in CSV or XLSX format,
+ * enforcing row limits and audit logging before response headers are sent.
+ *
+ * @param {Object} user - Authenticated Admin user.
+ * @param {string} type - Dataset identifier ('products', 'inventory', 'sales', 'claims', 'returns').
+ * @param {Object} query - Validated query parameters.
+ * @param {import('express').Response} res - Express response stream.
+ * @returns {Promise<void>} Resolves when streaming completes.
+ */
+export async function streamDatasetExport(user, type, query, res) {
+  const db = requireDatabase();
+
+  const rows = await getExportRows(type, query, db);
+
+  await writeExportAudit(db, {
+    userId: user.id,
+    action: 'data.exported',
+    entityType: 'export',
+    details: {
+      type,
+      filters: query,
+      row_count: rows.length,
+    },
+  });
+
+  const headers = resolveDatasetHeaders(type, rows);
+  const isCsv = query.format === 'csv';
+  const mimeType = isCsv
+    ? 'text/csv; charset=utf-8'
+    : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const filename = `${type}.${isCsv ? 'csv' : 'xlsx'}`;
+
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+  if (isCsv) {
+    await writeCsvToStream({ res, headers, rows });
+    return;
   }
 
-  // 4. Generate CSV format if requested
-  if (query.format === 'csv') {
-    const csvLines = [];
-
-    // Header line
-    const headerLine = headers.map((header) => formatCsvCell(header)).join(',');
-    csvLines.push(headerLine);
-
-    // Data lines
-    for (const row of rows) {
-      const lineCells = headers.map((key) => formatCsvCell(row[key]));
-      const dataLine = lineCells.join(',');
-      csvLines.push(dataLine);
-    }
-
-    const csvContent = csvLines.join('\r\n');
-    // Prepend UTF-8 Byte Order Mark (\uFEFF) for Excel compatibility with Unicode characters
-    const csvWithBom = `\uFEFF${csvContent}`;
-    const fileBuffer = Buffer.from(csvWithBom, 'utf8');
-
-    const result = {
-      content: fileBuffer,
-      type: 'text/csv; charset=utf-8',
-      filename: `${type}.csv`,
-    };
-    return result;
-  }
-
-  // 5. Generate Excel XLSX workbook
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(type);
-
-  // Add header row
-  sheet.addRow(headers);
-
-  // Add data rows with formula neutralization and text format
-  for (const row of rows) {
-    const rowValues = headers.map((key) => neutralizeFormulaInjection(row[key]));
-    const addedRow = sheet.addRow(rowValues);
-
-    addedRow.eachCell((cell) => {
-      if (typeof cell.value === 'string') {
-        cell.numFmt = '@';
-      }
-    });
-  }
-
-  const xlsxArrayBuffer = await workbook.xlsx.writeBuffer();
-  const fileBuffer = Buffer.from(xlsxArrayBuffer);
-
-  const result = {
-    content: fileBuffer,
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    filename: `${type}.xlsx`,
-  };
-  return result;
+  await writeXlsxToStream({
+    res,
+    sheetName: type,
+    headers,
+    rows,
+  });
 }
 
 /**

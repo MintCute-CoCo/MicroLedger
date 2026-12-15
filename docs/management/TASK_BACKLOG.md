@@ -28,7 +28,9 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | **E14 — Backend Integration** | Express API, migrations, CI testing, deployment | 18 | 17 / 18 | **In Progress** |
 | **E15 — Security & Operations Audit** | Data safety, DB least privilege, backup recovery, production hardening, documentation accuracy | 15 | 15 / 15 | **Done** |
 | **E16 — Product Images & Partial Returns** | Persistent product images (`sharp`, local/CI store, backup), partial returns/refunds, and single-currency VND (0-decimal) lock | 12 | 12 / 12 | **Done** |
-| **Total** | **Full System Implementation Backlog** | **165** | **164 / 165** | **99% Complete** |
+| **E17 — Backend Reliability & Workload Readiness** | Graceful shutdown (`SIGINT`/`SIGTERM` + `db.destroy()`), `DB_POOL_MAX` validation, evidence-backed ledger index, streaming exports, shared `validateBody` & `timezone` helpers, import parser split, POS `Other` payment & Vuetify header cleanup | 9 | 9 / 9 | **Done** |
+| **E18 — Warranty Lifecycle Integrity** | Shared sale→warranty lock ordering across claims/returns/voids (`T-175`) and historical `tracks_serial` immutability guard (`T-176`) | 2 | 2 / 2 | **Done** |
+| **Total** | **Full System Implementation Backlog** | **176** | **175 / 176** | **99% Complete** |
 
 ---
 
@@ -312,3 +314,26 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | T-163 | Preserve a recoverable product form state when image upload fails after product creation | S | Should | T-154, T-155 | SRS-IMG-01, 04 | Done |
 | T-164 | Match client refund estimate to server currency-precision rounding | M | Must | T-157, T-159 | SRS-RET-04, 08, 09 | Done |
 | T-165 | Lock single domestic currency to VND (0 decimals), update seeds, & reject fractional/currency writes | M | Must | T-157, T-159 | BSR §4.6, SRS-SET-01, AC-033 | Done |
+
+---
+
+## E17 — Backend Reliability & Workload Readiness
+
+| ID | Task | Size | Pri | Depends | Req | Status |
+|---|---|:---:|:---:|---|---|:---:|
+| T-166 | Implement bounded graceful HTTP + Knex pool shutdown (`shutdown.js`, `index.js`) | S | Must | T-003 | NFR-13 | Done |
+| T-167 | Validate `DB_POOL_MAX` (int `1..50`, default `10`) in `env.js` and bind to `knex.js` | S | Must | T-005 | NFR-13 | Done |
+| T-168 | Evaluate indexes on 10k-product DB (`EXPLAIN ANALYZE`) & add `inv_tx_created_at_idx` | M | Should | T-006 | NFR-02, SRS-INV-05 | Done |
+| T-169 | Stream CSV/XLSX dataset exports via `stream-writer.js` while keeping report exports buffered | M | Should | T-054 | FR-018, SRS-EXP-02 | Done |
+| T-170 | Stop CSV export waits cleanly when the client disconnects (`drain`/`close`/`error` cleanup) | S | Must | T-169 | NFR-05, SRS-EXP-02 | Done |
+| T-171 | Consolidate repeated route `validate(schema)` middleware into `middleware/validate.js` | S | Should | T-003 | NFR-13 | Done |
+| T-172 | Centralize infrastructure `TZ` access into `config/timezone.js` (`getStoreTimeZone`) | S | Should | T-060 | SRS-SET-01, D-16 | Done |
+| T-173 | Extract spreadsheet/CSV decoding into `imports/file-parser.js` & fix `app.js` 16-module comment | S | Should | T-046 | NFR-13 | Done |
+| T-174 | Add `Other` (`other`) POS/Sales payment mapping, remove `PosView` override, & align `page-content.css` with Vuetify flex utilities | S | Must | T-040 | SRS §3.6, AI_CONTEXT §3 | Done |
+
+## E18 — Warranty Lifecycle Integrity
+
+| ID | Task | Size | Pri | Depends | Req | Status |
+|---|---|:---:|:---:|---|---|:---:|
+| T-175 | Serialize claim creation with sale return and void workflows | M | Must | T-157, T-143 | SRS-RET-07, SRS-VOID-05, SRS-CLM-02, NFR-08 | Done |
+| T-176 | Preserve serial tracking semantics for historical sale lines | M | Must | T-154, T-157 | SRS-RET-06, SRS-RET-07, SRS-WAR-01 | Done |

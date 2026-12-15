@@ -172,6 +172,7 @@ CREATE TABLE inventory_transactions (
   CONSTRAINT inv_reason_ck CHECK (type <> 'adjustment' OR reason IS NOT NULL)
 );
 CREATE INDEX inv_tx_product_idx ON inventory_transactions (product_id, created_at);
+CREATE INDEX inv_tx_created_at_idx ON inventory_transactions (created_at DESC);
 
 CREATE TABLE import_logs (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

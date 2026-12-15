@@ -65,7 +65,7 @@ const required = [
 <template>
   <v-container fluid class="pa-4 pa-md-6 products-page">
     <!-- Header Section with actions -->
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">
           CATALOG

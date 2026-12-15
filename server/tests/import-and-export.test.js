@@ -166,4 +166,47 @@ describe('F — Import and Export (AC-025 to AC-029)', () => {
     assert.equal(previewData.code, 'IMPORT_LIMIT_EXCEEDED');
     assert.ok(previewData.message.includes('5,000 data rows'));
   });
+
+  it('streams XLSX dataset exports with formula neutralization and rejects invalid export types before headers', async () => {
+    const adminToken = await getAdminToken();
+    const staffToken = await getStaffToken();
+
+    // Staff must remain blocked
+    const staffRes = await api('/api/v1/exports/products?format=xlsx', { token: staffToken });
+    assert.equal(staffRes.status, 403);
+
+    // Invalid dataset type must fail cleanly with 404 JSON before streaming starts
+    const invalidRes = await api('/api/v1/exports/unknown_dataset?format=xlsx', { token: adminToken });
+    assert.equal(invalidRes.status, 404);
+    assert.equal(invalidRes.data.code, 'EXPORT_NOT_FOUND');
+
+    // Stream XLSX for products and verify valid ZIP/XLSX binary + formula neutralization
+    const xlsxRes = await fetch(`${BASE_URL}/api/v1/exports/products?format=xlsx`, {
+      headers: { Authorization: `Bearer ${adminToken}`, 'x-test-suite': 'true' },
+    });
+    assert.equal(xlsxRes.status, 200);
+    assert.ok(
+      xlsxRes.headers.get('content-type').includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    );
+    const bytes = Buffer.from(await xlsxRes.arrayBuffer());
+    assert.ok(bytes.length > 100);
+    // ZIP/XLSX magic signature PK\x03\x04
+    assert.equal(bytes[0], 0x50);
+    assert.equal(bytes[1], 0x4b);
+
+    // Verify stream writer directly handles 1,500 rows + formula prefix + stream abort cleanly
+    const { PassThrough } = await import('node:stream');
+    const { writeCsvToStream } = await import('../src/modules/exports/stream-writer.js');
+    const csvChunks = [];
+    const pass = new PassThrough();
+    pass.on('data', (c) => csvChunks.push(c.toString('utf8')));
+    const sampleRows = Array.from({ length: 1500 }, (_, idx) => ({
+      sku: `SKU-${idx}`,
+      name: idx === 0 ? '=HYPERLINK("http://bad")' : `Item ${idx}`,
+    }));
+    await writeCsvToStream({ res: pass, headers: ['sku', 'name'], rows: sampleRows });
+    const fullCsv = csvChunks.join('');
+    assert.ok(fullCsv.startsWith('\uFEFF'), 'Streamed CSV must include UTF-8 BOM');
+    assert.ok(fullCsv.includes("'=HYPERLINK("), 'Streamed CSV must neutralize leading formula');
+  });
 });

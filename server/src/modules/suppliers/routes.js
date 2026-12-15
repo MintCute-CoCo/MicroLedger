@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
-import { HttpError } from '../../utils/http-error.js';
+import { validateBody } from '../../middleware/validate.js';
 import {
   createSupplierController,
   listSuppliersController,
@@ -11,30 +11,13 @@ import { supplierCreateSchema, supplierUpdateSchema } from './schema.js';
 const router = Router();
 
 /**
- * Higher-order middleware factory that validates request body payloads against a Zod schema.
- * Formats validation failures into standard MicroLedger 422 HTTP responses.
+ * Validates supplier request payloads using the shared validation middleware.
  *
  * @param {import('zod').ZodSchema} schema - Zod schema to enforce on req.body.
  * @returns {import('express').RequestHandler} Express request handler middleware.
  */
 function validate(schema) {
-  return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-
-    if (!result.success) {
-      const errorIssues = result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      }));
-
-      return next(
-        new HttpError(422, 'VALIDATION_FAILED', 'Check the supplier fields.', errorIssues)
-      );
-    }
-
-    req.body = result.data;
-    return next();
-  };
+  return validateBody(schema, 'Check the supplier fields.');
 }
 
 /**

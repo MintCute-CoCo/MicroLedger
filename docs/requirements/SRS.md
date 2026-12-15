@@ -378,7 +378,7 @@ Screens: Login; Dashboard; POS; Products; Categories; Inventory; Sales History; 
 
 - List endpoints take page (default 1), pageSize (default 25, maximum 100), filters and sort; they return items plus page, pageSize and total.
 
-- Dates use ISO 8601. Sales history accepts `from_date` and `to_date` in YYYY-MM-DD format; these boundaries use the configured store time zone (managed via `TZ` env var). Money is sent and returned as strings with two decimals to avoid floating point errors.
+- Dates use ISO 8601. Sales history accepts `from_date` and `to_date` in YYYY-MM-DD format; these boundaries use the configured store time zone (managed via `TZ` env var). Money is returned as strings with two decimals matching PostgreSQL `NUMERIC(12,2)` to avoid floating-point errors; monetary inputs must represent whole `VND` amounts with zero fractional value (`T-165`).
 
 - Rate limits: login 10 requests per minute per IP; other endpoints 300 per minute per IP.
 
@@ -637,7 +637,7 @@ Index on (status, expected_return_date). Sequence for claim numbers.
 | **NFR-01 Usability**       | At least 90% of UAT staff complete a sale without help; SUS score 68 or higher.                                                                           | UAT, SUS questionnaire                                                    |
 | **NFR-02 Performance**     | At 10,000 products and 5 concurrent users: product search within 1 s and sale completion within 2 s (95th percentile); page load within 3 s on broadband. | Load test on staging (for example k6) with seeded data                    |
 | **NFR-03 Import limits**   | 5,000 rows and 5 MB maximum; validation report within 30 s for 5,000 rows.                                                                                | Test with 5,000-row and oversized files                                   |
-| **NFR-04 Responsive**      | Layouts correct at 360, 768 and 1280 px on the browsers in §2.4.                                                                                          | Playwright viewport tests plus manual device check                        |
+| **NFR-04 Responsive**      | Layouts correct at 360, 768 and 1280 px on the browsers in §2.4.                                                                                          | Manual responsive device checks (360, 768, 1280 px) plus Vite build checks |
 | **NFR-05 Authentication**  | HTTPS only; hashed passwords; lock after 5 failed attempts for 15 minutes; access token 15 minutes; refresh up to 8 hours.                                | Automated API tests; configuration inspection                             |
 | **NFR-06 Authorization**   | Every endpoint enforces role on the server.                                                                                                               | Automated test calling every endpoint as Staff and as no user             |
 | **NFR-07 Input and files** | Parameterized queries, server-side validation, upload type and size checks, export formula neutralization.                                                | Code review; tests with malicious file names, formulas and SQL-like input |
@@ -791,8 +791,8 @@ Writing detailed requirements exposed gaps in the BRD/PRD v3.1. These items were
 - **O-01 (Closed):** Currency and decimals locked read-only to domestic Vietnamese Dong (`VND`, `0` decimal places, `T-165`); currency/precision updates are rejected with HTTP 422.
 - **O-02 (Closed):** Store time zone is permanently resolved to GMT+7 (`Asia/Ho_Chi_Minh` / Vietnam) managed at the infrastructure level via the Node.js Docker container's `TZ` environment variable (dynamic database-driven timezone settings removed).
 - **O-03:** Real Excel samples to finalize column mappings.
-- **O-04:** Hosting plan for UAT and demo.
-- **O-05:** Managed PostgreSQL provider and backup plan.
-- **O-06:** UAT participants and sample dataset size.
+- **O-04 (Staged for M4):** Containerization plan defined; live cloud hosting & HTTPS verification (with persistent `PRODUCT_IMAGES_DIR` volume, `T-099`) remain staged for Milestone M4.
+- **O-05 (Closed):** PostgreSQL 16 `app_user` least-privilege role & 19-table/image backup recovery (`T-130`, `T-152`, `T-161`, `T-162`).
+- **O-06 (Closed — Historical Phase 1–2 UAT):** Completed 13 October 2026 with 1 Admin and 2 Staff over the 500-product UAT catalog (`SUS 90.0/100`); Phase 2.5 (`AC-044`–`AC-053`) is covered by automated tests.
 - **O-07:** Whether Staff may record stock-in (enabled per SRS-INV-03).
 - **Test Data Policy:** All seed data and UAT scenarios strictly use authentic Vietnamese PC hardware store items (Intel, MSI, Corsair, WD, Kingston, authentic Vietnamese names/phones), banning Faker.js and random string hashes.

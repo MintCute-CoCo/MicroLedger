@@ -38,7 +38,7 @@ const {
 <template>
   <v-container fluid class="pa-4 pa-md-6 sales-report-page">
     <!-- View Header Block (Matching SalesView.vue page-heading) -->
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">
           ANALYTICS & REPORTS

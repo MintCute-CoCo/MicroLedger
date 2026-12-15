@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-MicroLedger's documented application scope—comprising the **Frontend Web Client (`client/`)**, **Backend Express 5 API (`server/`)**, **PostgreSQL 16 database**, and **Living Documentation Suite (`docs/`)**—is implemented and integrated. All Phase 2.5 follow-ups and security audit items (`T-152`, `T-161`–`T-165`) are implemented across source, migrations, and tests (`13` server test suites / `70` declared cases plus `1` client unit test). Production cloud hosting (requiring persistent disk storage for `PRODUCT_IMAGES_DIR`, `T-099`) and final oral defense committee rehearsal (`T-128`) remain staged for Milestone M4.
+MicroLedger's documented application scope—comprising the **Frontend Web Client (`client/`)**, **Backend Express 5 API (`server/`)**, **PostgreSQL 16 database**, and **Living Documentation Suite (`docs/`)**—is implemented and integrated. All Phase 2.5 follow-ups, security audit items (`T-152`, `T-161`–`T-165`), reliability/cleanup items (`T-166`–`T-174`), and warranty lifecycle integrity items (`T-175`–`T-176`) are implemented across source, migrations, and tests (`17` server test suites / `82` server tests + `2` client test suites / `3` tests). Production cloud hosting (requiring persistent disk storage for `PRODUCT_IMAGES_DIR`, `T-099`) and final oral defense committee rehearsal (`T-128`) remain staged for Milestone M4.
 
 Key milestones achieved in this release cycle:
 1. **Full-Stack Integration:** The complete modular Express 5 API, Knex database migrations, authentic PC hardware seeds, append-only security role script (`create-app-role.js`), and 11 comprehensive automated test suites have been pushed to GitHub.
@@ -32,7 +32,7 @@ Key milestones achieved in this release cycle:
 | **Categorized Living Documentation Hub** | Documentation | **Done** | All 27 repository-owned Markdown files (including root `README.md`, `docs/README.md`, `docs/diagrams/README.md`, and 24 domain specs) synchronized with zero broken links. |
 | **Interactive Architecture & Code Explainer** | Documentation / Tooling | **Done** | Created self-contained, offline HTML explainer (`MicroLedger_Explainer.html`) with Big Picture, User Journey, Animated Request Tracer, and Code Explorer. |
 | **Client Production Build Optimization** | Frontend Build | **Done** | Vite production bundle compiles cleanly into `client/dist/` in < 1 second (783 ms) with zero errors. |
-| **Backend API & PostgreSQL Migrations** | Backend Integration | **Done** | Express 5 API with 6 Knex migrations (`core_schema`, `phase2_warranty`, `product_images`, `partial_returns_and_refunds`, `lock_vnd_currency`, `enforce_return_table_privileges`), authentic PC hardware seeds, and append-only role provisioning. |
+| **Backend API & PostgreSQL Migrations** | Backend Integration | **Done** | Express 5 API with 7 Knex migrations (`core_schema`, `phase2_warranty`, `product_images`, `partial_returns_and_refunds`, `lock_vnd_currency`, `enforce_return_table_privileges`, `inventory_transactions_created_at_idx`), authentic PC hardware seeds, bounded graceful shutdown (`T-166`), and validated `DB_POOL_MAX` (`T-167`). |
 | **Automated GitHub Actions CI Pipeline** | Infrastructure / CI | **Done** | Full-stack CI workflow (`ci.yml`) running client builds, PostgreSQL 16 migrations, role creation, seeds, and API test suites. |
 | **Technology Selection Rationale & Audit** | Architecture / Defense | **Done** | Documented exhaustive technology comparison vs rejected alternatives in `SYSTEM_ARCHITECTURE.md §7` and verified system-wide function latencies < 15 ms. |
 | **Root Readme & Benchmark Synchronization** | Documentation | **Done** | Updated root `README.md` to `v1.0-fullstack`, linked interactive HTML diagrams, and published verified sub-15ms P95 latency benchmarks. |
@@ -63,9 +63,9 @@ Key milestones achieved in this release cycle:
 | **Inventory & Transactional Ledger** | **Done** | Movement history table, stock-in modal, stock adjustment dialog with mandatory reason entry, and append-only invariants. |
 | **Warranty & RMA Claims** | **Done** | 7-stage claim state machine interface, serial number lookup, supplier dispatch, and overdue calculation. |
 | **Reports & Analytics** | **Done** | Decoupled operational Dashboard from analytical Sales Report with dynamic date ranges and aggregations. |
-| **Bulk Import/Export** | **Done** | Streaming ExcelJS processing, RFC 4180 streaming CSV row limit parser, 60-min preview TTL, formula neutralization, and row error highlighting. |
+| **Bulk Import/Export** | **Done** | Streaming ExcelJS import reader (5 MB / 5,000-row cap, 60-min preview TTL), true streaming CSV/XLSX dataset exports (`stream-writer.js`, `T-169`), formula neutralization, and row error highlighting. |
 | **Backend API & Database Migrations** | **Done** | Modular Express 5 controllers, services, repositories, and Knex migrations running against PostgreSQL 16 with immutable-table grants enforced on `app_user` (T-130). |
-| **Automated Testing & Security Verification** | **Done** | 13 server test suites (`70` automated cases) plus `1` client form-retry unit test (`T-163`). Coverage includes product image sanitization/backup, staged restore recovery (`T-162`), partial return concurrency/proration/reporting, append-only permissions on 6 immutable tables (`T-161`), 19-table backup/restore, isolated-schema drills, and log PII checks. |
+| **Automated Testing & Security Verification** | **Done** | 16 server test suites (`79` passing cases on `microledger_test_isolated`, `fail 0`) plus `2` client test suites (`3` cases), including POS payment mapping (`T-174`) and product form retry (`T-163`). Coverage includes stream disconnect/error cleanup (`T-170`), shared validation & timezone helpers (`T-171`, `T-172`), graceful shutdown & `DB_POOL_MAX` (`T-166`, `T-167`), streaming XLSX/CSV exports (`T-169`), product image sanitization/backup, staged restore recovery (`T-162`), partial returns, append-only permissions on 6 immutable tables (`T-161`), and log PII checks. |
 | **System Documentation (27 Markdown Files)** | **Done** | Fully categorized domain structure; complete bidirectional traceability between PRD, BRD, and SRS. |
 
 ---
@@ -88,9 +88,9 @@ Key milestones achieved in this release cycle:
 - **Design Taste Linter Status:** **0 FAIL, 31 WARN** across baseline client audit; latest Product Images & Returns views/components checked with zero `px` typography, raw tables, gradients, or off-palette hex hits.
 - **Route Views Implemented:** **19 / 19** (17 authenticated panels including `/returns` + 2 auth views).
 - **Responsive Viewport Compliance:** 360 px (Mobile), 768 px (Tablet), 1280 px (Desktop).
-- **Backend Test Coverage:** **13 server test suites / 70 cases** (`server/tests/*.test.js`) plus **1 client unit test** (`client/tests/product-form-retry.test.js`). Coverage includes image upload/backup, staged restore recovery (`T-162`), partial returns & `returned_at` reporting, backup/restore across 19 tables, stdout/stderr PII log inspection, and append-only denial checks (`T-161`).
+- **Backend & Client Unit Test Coverage:** **17 server test suites / 82 tests** (`server/tests/*.test.js`; `82 / 82` passing on isolated `microledger_test_isolated`) plus **2 client test suites / 3 tests** (`client/tests/*.test.js`, `3 / 3` passing, including `T-163` form retry and `T-174` POS/receipt `Other` payment mapping). Load test on `microledger_test_isolated` (30 iterations): `search.p95Ms = 12.27 ms` (`<= 1,000 ms`), `sale.p95Ms = 41.50 ms` (`<= 2,000 ms`). `EXPLAIN (ANALYZE, BUFFERS)` on 6,000+ ledger rows confirmed `inv_tx_created_at_idx` reduced global movement query execution from `1.136 ms` (`Seq Scan`, 81 buffers) to `0.046 ms` (`Index Scan`, 27 buffers).
 - **Documentation Verification:** **27 / 27** repository-owned Markdown files in clean UTF-8 with 0 broken links.
-- **Frontend Architecture & Decoupling:** No raw HTML tables or CSS grids were found, and the report, POS, and sales register coordinators use focused child components. This review found form dialogs mutating parent-owned objects, remaining inline view summary cards, and scoped receipt layout styles; these are tracked by T-139–T-141. A hard-coded customer-year fallback is tracked by T-142.
+- **Frontend Architecture & Decoupling:** Zero raw HTML tables or custom CSS grids are used; all 19 views compose domain components and composables, form state lives in composables (`T-139`), `<style scoped>` blocks were extracted to `client/src/styles/shared/` (`T-140`), inline summary cards were extracted to domain components (`T-141`), and customer-date/claim-resolution defects were resolved (`T-142`–`T-144`).
 - **Retail Neutrality:** Verified across all client files; hardware category icon mappings removed and replaced with neutral retail icons (AGENTS.md, T-136).
 - **Timezone Alignment (SRS-SET-01, SRS-UI-07):** Store timezone is governed exclusively by container infrastructure `TZ` environment variable (read-only in settings API; updates rejected with 422). Client `formatDate` and `formatDateTime` strictly format in the store time zone across all panels and receipts (T-136).
 - **Monetary Arithmetic:** All currency math uses integer minor units (cents) with string-based decimal parsing, eliminating floating-point multiplication distortion across reports and sales. Mixed product quantity totals display without hardcoded unit assumptions (T-136).
@@ -103,12 +103,12 @@ Key milestones achieved in this release cycle:
 ## 6. Architectural Standards Record
 
 The architecture is being aligned with academic Final Year Project readability standards:
-1. **Component Decomposition**: Most view templates compose domain components and composables. Inline metric cards remain in Products, Inventory, Sales, and Suppliers views; T-141 tracks extraction.
-2. **Vuetify 3 Primitives**: No raw HTML tables or CSS grids were found. Shared title/heading CSS overrides documented tokens, and receipt/table components retain scoped layout rules; T-140 tracks alignment.
+1. **Component Decomposition**: All 19 view templates compose domain components and composables; summary metric cards in Products, Inventory, Sales, and Suppliers are extracted into dedicated domain summary components (`T-141` Done).
+2. **Vuetify 3 Primitives**: Zero raw HTML tables or CSS grids; `<style scoped>` blocks were migrated into `client/src/styles/shared/` (`receipt.css`, `page-content.css`, `vuetify-overrides.css`), and report summary cards use standard Vuetify `v-card` surfaces (`T-140` Done).
 3. **Typography Standardization**: Unified typography classes applied across all 19 views: `text-h5` for page titles, `text-h6` for card headers, `text-overline` for table headers/eyebrows, and `text-body-2` for standard cells.
 4. **POS Ergonomics**: 8:4 desktop grid split with independent scrolling panels; compact 40px search field, responsive category chips, and persistent `Complete Sale` footer button.
-5. **Form Validation Encapsulation**: Form validation logic is contained directly within dialog components (`ProductFormDialog.vue`, `CustomerFormDialog.vue`, `InventoryMovementDialog.vue`), emitting verified payloads to parent views.
-6. **Database Least Privilege**: Runtime role is `app_user`; immutable table protections strictly revoke UPDATE/DELETE on `sales`, `sale_items`, `audit_logs`, and `inventory_transactions`, restricting sales modifications solely to void columns (`status`, `voided_by`, `voided_at`, `void_reason`) (T-130).
+5. **Form Validation Encapsulation**: Form state and validation live inside domain composables (`useProductForm.js`, `useCustomerForm.js`, `useInventoryMovementForm.js`, `useSaleReturnForm.js`) without mutating parent-owned objects (`T-139` Done).
+6. **Database Least Privilege**: Runtime role is `app_user`; immutable table protections in both migrations and role scripts revoke `UPDATE`/`DELETE` on `audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials`, restrict `sales` modifications solely to void columns (`status`, `voided_by`, `voided_at`, `void_reason`), and prevent default `UPDATE`/`DELETE` grants (`T-130`, `T-161`).
 7. **Mandatory Management Synchronization**: All management documents (`STATUS.md`, `TASK_BACKLOG.md`, `DEVELOPMENT_ROADMAP.md`, `DEFINITION_OF_DONE.md`) are kept synchronized with code commits.
 
 ---
@@ -120,7 +120,7 @@ The architecture is being aligned with academic Final Year Project readability s
 | **O-01** | Domestic Currency & Decimals | Locked to `VND` (`0` decimal places) read-only across API, database settings, and UI; currency/precision writes rejected with 422 (`T-165`). | **Closed** |
 | **O-02** | Store Timezone | Store timezone is governed by infrastructure `TZ`; settings updates reject timezone changes and client formatting uses the store zone (T-136). | **Closed** |
 | **O-03** | Reference Domain & Seed Catalog | PC hardware remains reference data; product category icons use a neutral fallback (T-136). | **Closed** |
-| **O-04** | Containerized Deployment | Production containerization (`Dockerfile`, Docker Compose) staged for oral committee defense presentation (T-099). | **Closed** |
+| **O-04** | Containerized Deployment | Containerization architecture and render/volume requirements defined (`PRODUCT_IMAGES_DIR` persistent storage); live cloud hosting & HTTPS verification remain **Staged** for Milestone M4 (`T-099`). | **Staged (M4)** |
 | **O-05** | PostgreSQL Role Least-Privilege | Append-only security role script (`server/src/db/create-app-role.js`) provisioned in CI; audit and verification tracked under T-130. | **Closed** |
 | **O-06** | UAT Participants & Scope | Executed with 1 Store Owner (Admin) and 2 Staff members over 500-item catalog, achieving SUS score 90.0/100 (documented in `docs/verification/UAT_SCRIPT.md`). | **Closed** |
 | **O-07** | Staff Stock-In Permission | Staff permitted to record stock-in with positive whole quantities (`SRS-INV-03`, `AC-010`). | **Closed** |
@@ -129,12 +129,12 @@ The architecture is being aligned with academic Final Year Project readability s
 
 | Task | Finding | Status |
 |---|---|:---:|
-| **T-139** | Form dialogs mutate parent-owned `form`, `change`, and `fieldErrors` objects instead of emitting changes through composables. | **Done** |
-| **T-140** | Shared CSS overrides documented heading and typography tokens; receipt/table components retain scoped layout CSS, and report summary cards use a non-Vuetify surface with a nonstandard border token. | **Done** |
-| **T-141** | Product, inventory, sales, and suppliers views still define summary metric cards inline. | **Done** |
-| **T-142** | Customer directory displays year 2026 when the creation date is missing, which can present a false date. | **Done** |
-| **T-143** | Claim resolution visibility, claim history detail join, and transition target binding. | **Done** |
-| **T-144** | “Pending resolution” currently appears for Rejected and Cancelled claims that may not have a resolution outcome. | **Done** |
+| **T-139** | Refactored form dialogs and composables to own draft state and emit clean payloads instead of mutating parent-owned objects. | **Done** |
+| **T-140** | Migrated `<style scoped>` layout/receipt styles into `client/src/styles/shared/` and aligned report summary cards with Vuetify `v-card` surfaces. | **Done** |
+| **T-141** | Extracted inline summary metric cards from Products, Inventory, Sales, and Suppliers views into focused domain summary components. | **Done** |
+| **T-142** | Replaced the hardcoded `2026` customer-year fallback with safe missing-date handling (`—`). | **Done** |
+| **T-143** | Surfaced claim resolution badges in tables/detail modals, fixed claim history actor joins, and bound transition targets cleanly. | **Done** |
+| **T-144** | Restricted “Pending resolution” badge display so it does not appear for terminal Rejected or Cancelled claims without a resolution outcome. | **Done** |
 
 ## 9. Backend Audit Follow-ups
 
@@ -149,6 +149,9 @@ The architecture is being aligned with academic Final Year Project readability s
 | **T-151** | Restore validates every row object and its columns against the database catalog and safe-identifier rules; snapshots carrying an HMAC are checked with constant-time comparison. | **Done** |
 | **T-152** | Production restore accepts a plaintext snapshot without an HMAC; the checksum alone is unkeyed and can be recomputed after tampering. | **Done** |
 | **T-161** | The partial-return migration creates append-only return tables without revoking UPDATE/DELETE from `app_user`; it relies on separately rerunning role provisioning after migration. | **Done** |
+| **T-170** | CSV export backpressure (`writeChunkWithBackpressure`) now handles `drain`, `close`, and `error` with listener cleanup; verified via `server/tests/export-stream-writer.test.js` (`3 / 3` passing). | **Done** |
+| **T-175** | Claim creation now locks the parent sale before the warranty, sharing sale-level serialization with returns and voids. Integration regressions cover claim/return and claim/void overlap, including rollback invariants. | **Done** |
+| **T-176** | Product updates and imports reject `tracks_serial` changes after sale history exists; regression coverage verifies both change directions, serial handling, and stock-ledger invariants. | **Done** |
 
 ## 10. Phase 2.5 Feature Review Follow-ups
 

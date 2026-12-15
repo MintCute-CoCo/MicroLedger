@@ -264,7 +264,7 @@ export async function createClaim(actor, input) {
   const database = requireDatabase();
 
   return database.transaction(async (trx) => {
-    // 1. Fetch warranty and related sale status with row lock
+    // 1. Lock parent sale row first (if sale-backed), then lock warranty row (T-175 shared lock order)
     const warranty = await findWarrantyForClaim(trx, input.warrantyId);
     if (!warranty) {
       throw new HttpError(404, 'WARRANTY_NOT_FOUND', 'Warranty not found.');

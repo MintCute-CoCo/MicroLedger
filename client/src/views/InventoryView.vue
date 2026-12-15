@@ -83,7 +83,7 @@ const movementHeaders = [
 
 <template>
   <v-container fluid class="pa-4 pa-md-6 inventory-page">
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">STOCK CONTROL</div>
         <h1 class="text-h5 font-weight-bold">Inventory</h1>

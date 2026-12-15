@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { authenticate } from '../../middleware/authenticate.js';
-import { HttpError } from '../../utils/http-error.js';
+import { validateBody } from '../../middleware/validate.js';
 import {
   changePasswordController,
   loginController,
@@ -21,52 +21,6 @@ import { changePasswordSchema, loginSchema } from './schema.js';
  * - Self-service password changes for authenticated users
  */
 const router = Router();
-
-/**
- * Express middleware factory that validates incoming request bodies against a Zod schema.
- *
- * Purpose:
- * Validates req.body before route controllers are invoked.
- * If validation fails, extracts detailed field-level errors and passes an HttpError 422
- * to the Express error handler. If valid, replaces req.body with the sanitized data.
- *
- * @param {import('zod').ZodSchema} schema - The Zod schema to validate against.
- * @returns {import('express').RequestHandler} Express request handler middleware.
- */
-function validateBody(schema) {
-  return (req, _res, next) => {
-    // 1. Validate the request body using the provided schema
-    const validationResult = schema.safeParse(req.body);
-
-    // 2. Handle validation failure
-    if (!validationResult.success) {
-      const errorIssues = validationResult.error.issues;
-
-      const formattedDetails = errorIssues.map((issue) => {
-        const fieldName = issue.path.join('.');
-        const issueMessage = issue.message;
-
-        return {
-          field: fieldName,
-          message: issueMessage,
-        };
-      });
-
-      const validationError = new HttpError(
-        422,
-        'VALIDATION_FAILED',
-        'Check the submitted fields.',
-        formattedDetails
-      );
-
-      return next(validationError);
-    }
-
-    // 3. Assign sanitized and parsed data back to req.body
-    req.body = validationResult.data;
-    return next();
-  };
-}
 
 /**
  * Rate limiter middleware for the login endpoint.

@@ -48,7 +48,7 @@ Detailed functional and non-functional specifications:
 | [**Software Requirements (SRS)**](requirements/SRS.md) | Authoritative, formal software specification (SRS v1.0) governing all system functionality. |
 | [**User Roles & RBAC Matrix**](requirements/USER_ROLES.md) | Granular Admin vs Staff access matrix; staff cost-masking and security boundary definitions. |
 | [**User Stories**](requirements/USER_STORIES.md) | User stories and persona needs organized by functional capability. |
-| [**Acceptance Criteria**](requirements/ACCEPTANCE_CRITERIA.md) | BDD Given/When/Then test criteria for all 43 functional scenarios (AC-001 through AC-043). |
+| [**Acceptance Criteria**](requirements/ACCEPTANCE_CRITERIA.md) | BDD Given/When/Then test criteria for all 53 functional scenarios (AC-001 through AC-053). |
 | [**PRD Alignment Matrix**](requirements/PRD_ALIGNMENT.md) | Bidirectional traceability linking PRD v3.1, BRD v3.1, and SRS Appendix A items. |
 
 ---
@@ -86,7 +86,7 @@ Sprints, tasks, deliverables, and current progress:
 | Document | Purpose & Content |
 |---|---|
 | [**Development Roadmap**](management/DEVELOPMENT_ROADMAP.md) | Phased milestones (M0 through M4), sprint breakdown, and exit criteria. |
-| [**Task Backlog**](management/TASK_BACKLOG.md) | Granular task tracking (T-001 through T-111) with size, priority, and dependency chains. |
+| [**Task Backlog**](management/TASK_BACKLOG.md) | Granular task tracking (T-001 through T-173) with size, priority, and dependency chains. |
 | [**Project Status**](management/STATUS.md) | Current implementation state, frontend refactoring notes, and active verification gates. |
 | [**Definition of Done**](management/DEFINITION_OF_DONE.md) | Quality gates, test requirements, and acceptance standards for completed work. |
 

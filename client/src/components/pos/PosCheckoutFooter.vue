@@ -7,6 +7,7 @@
  * totals summary breakdown, and "Complete sale" transaction button.
  */
 import { formatMoney, fromMinorUnits } from '../../utils/format.js';
+import { getPaymentIcon } from '../../composables/pos/usePosCheckout.js';
 
 const props = defineProps({
   cartLength: {
@@ -82,28 +83,6 @@ const emit = defineEmits([
   'update:paymentMethod',
   'checkout',
 ]);
-
-/**
- * Selects the payment icon shown next to a payment option.
- *
- * @param {string} method - Payment method label.
- * @returns {string} Material Design icon name.
- */
-function getPaymentIcon(method) {
-  if (method === 'Cash') {
-    return 'mdi-cash';
-  }
-
-  if (method === 'Card') {
-    return 'mdi-credit-card-outline';
-  }
-
-  if (method === 'Bank transfer') {
-    return 'mdi-bank-outline';
-  }
-
-  return 'mdi-credit-card-outline';
-}
 </script>
 
 <template>

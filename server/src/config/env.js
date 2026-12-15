@@ -19,6 +19,10 @@ const envSchema = z
     CORS_ORIGIN: z.string().url(),
     APP_DATABASE_URL: z.string().url().optional(),
     JWT_SECRET: z.string().min(32).optional(),
+    DB_POOL_MAX: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(50).default(10)
+    ),
     IMAGE_STORAGE_DRIVER: z.enum(['local', 'memory']).optional(),
     PRODUCT_IMAGES_DIR: z.string().trim().min(1).default('./data/product-images'),
   })

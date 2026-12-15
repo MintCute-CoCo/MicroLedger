@@ -55,7 +55,7 @@ Acceptance criteria for each story are in `ACCEPTANCE_CRITERIA.md` (same numbers
 - **US-030** As an Admin, I want a dashboard with today’s sales, a 7-day trend and top products, so that I see the business at a glance. — FR-014 · Must
 - **US-031** As an Admin, I want sales and inventory reports with filters, so that I can analyse performance. — FR-014 · Must
 - **US-032** As an Admin, I want to view the audit log, so that I can see who did what and when. — FR-019 · Must
-- **US-033** As an Admin, I want system settings (currency, decimals) configured and store time zone anchored via container environment (`TZ=Asia/Ho_Chi_Minh`), so that amounts and dates display consistently in the local store timezone. — SRS-SET-01 · Must
+- **US-033** As an Admin, I want to view the locked `VND` (`0`-decimal) store currency and precision, edit permitted store profile settings (name, tagline, address, telephone, receipt footer), and rely on the container-anchored store time zone (`TZ=Asia/Ho_Chi_Minh`), so that amounts, receipts, and dates display consistently. — SRS-SET-01 · Must
 
 ## Epic H — Low stock, suppliers and warranty (Phase 2)
 

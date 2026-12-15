@@ -4,8 +4,8 @@
 |---|---|
 | **Project title** | MicroLedger — Responsive Web POS, Inventory & Warranty Tracking |
 | **Type** | Final Year Project (FYP) |
-| **Version** | 1.0 (baseline BRD/PRD v3.1, SRS v1.0) |
-| **Last updated** | November 2026 |
+| **Version** | 1.1 (BRD/PRD v3.1, SRS v1.0, Phase 2.5 Scope Extension) |
+| **Last updated** | December 2026 |
 
 ## 1. Background
 
@@ -21,7 +21,7 @@ See `OBJECTIVES.md`. In short: one responsive app; Admin/Staff roles; safe POS w
 
 ## 4. Scope summary
 
-- **In:** Phase 1 Core (Must), Phase 2 Warranty (Should). The client uses the API; offline mode is out of scope per SRS §1.2.
+- **In:** Phase 1 Core (Must), Phase 2 Warranty (Should), and Phase 2.5 Extension (Should: Product Images `FR-029` & Partial Returns/Refunds `FR-030`). The client uses the API; offline mode is out of scope per SRS §1.2.
 - **Out:** full accounting / double-entry bookkeeping, tax calculation, external payment gateways, multi-branch/multi-warehouse, component-level repair servicing, AI forecasting.
 
 Details in `SCOPE.md`.
@@ -30,13 +30,13 @@ Details in `SCOPE.md`.
 
 | # | Deliverable |
 |---|---|
-| 1 | Working full-stack web application (Phase 1 and Phase 2) with automated CI/CD pipeline |
+| 1 | Working full-stack web application (Phase 1, Phase 2, and Phase 2.5 Extension) with automated CI pipeline |
 | 2 | API-connected Vue client supporting the full-stack evaluation environment |
 | 3 | Source code in Git with automated test suites and live PostgreSQL CI execution |
 | 4 | Complete living documentation set: BRD, PRD, SRS, architecture specs, and markdown hub |
 | 5 | Interactive standalone HTML architecture, workflow, sequence, and dataflow diagrams |
 | 6 | Import template (.xlsx and .csv) and authentic 500-product PC hardware catalog seed |
-| 7 | UAT report with results, defect log, and SUS evaluation score (90.0/100) |
+| 7 | Historical Phase 1–2 UAT report (`13 Oct 2026`, `SUS 90.0/100`); Phase 2.5 covered by automated tests |
 | 8 | Final academic FYP report and committee presentation demonstration script |
 
 ## 6. Stakeholders and responsibilities
@@ -52,8 +52,8 @@ Details in `SCOPE.md`.
 
 - One store, one currency, one branch.
 - Planning capacity: up to 10,000 products, about 500 sales per day, up to 5 concurrent users.
-- Real sample Excel files and PC hardware store catalog verified (O-03 resolved).
-- Containerized deployment and PostgreSQL 16 append-only security verified (O-04, O-05 resolved).
+- Real sample Excel files and PC hardware store catalog verified (`O-03` closed); historical Phase 1–2 UAT completed with 1 Admin and 2 Staff (`O-06` closed).
+- PostgreSQL 16 append-only role security and migration-time grants established (`O-05` closed via `T-130`, `T-161`). Deployment/containerization architecture (`O-04`) is prepared, while live cloud hosting & HTTPS verification (`T-099`) remain staged for Milestone M4.
 
 ## 8. Constraints
 

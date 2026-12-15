@@ -19,7 +19,7 @@ export const db = config.APP_DATABASE_URL
   ? knex({
     client: 'pg',
     connection: config.APP_DATABASE_URL,
-    pool: { min: 0, max: Number(process.env.DB_POOL_MAX ?? 10) },
+    pool: { min: 0, max: config.DB_POOL_MAX },
   })
   : null;
 

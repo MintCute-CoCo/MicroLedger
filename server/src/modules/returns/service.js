@@ -354,6 +354,7 @@ export async function createPartialReturn(actor, saleId, input, idempotencyKey) 
 
   try {
     return await runInTransaction(async (trx) => {
+      // Shared lock order (T-175): 1. idempotency advisory lock -> 2. sales row -> 3. check claims -> 4. products ascending
       await lockIdempotencyKey(trx, idempotencyKey);
 
       const existing = await findReturnByIdempotencyKey(trx, idempotencyKey);

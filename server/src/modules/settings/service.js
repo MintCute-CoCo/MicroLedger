@@ -1,3 +1,4 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
 import { HttpError } from '../../utils/http-error.js';
 import {
   fetchSettings,
@@ -77,7 +78,7 @@ export async function getSettings() {
   // Fixed domestic currency & infrastructure timezone are read-only (SRS-SET-01)
   settingsValues.currency_code = STORE_CURRENCY_CODE;
   settingsValues.currency_decimals = STORE_CURRENCY_DECIMALS;
-  settingsValues.time_zone = process.env.TZ || 'UTC';
+  settingsValues.time_zone = getStoreTimeZone();
 
   return settingsValues;
 }
@@ -104,7 +105,7 @@ export async function updateSettings(actorId, input) {
       ...input,
       currency_code: STORE_CURRENCY_CODE,
       currency_decimals: STORE_CURRENCY_DECIMALS,
-      time_zone: process.env.TZ || 'UTC',
+      time_zone: getStoreTimeZone(),
     };
 
     // Upsert each provided setting key

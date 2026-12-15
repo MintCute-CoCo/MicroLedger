@@ -5,7 +5,7 @@
  *
  * PURPOSE:
  * Configures core HTTP middlewares (CORS, Cookie Parser, JSON Body Parser, Rate Limiter)
- * and mounts all 15 domain route modules under the `/api/v1` namespace.
+ * and mounts all 16 domain route modules under the `/api/v1` namespace.
  * Enforces centralized 404 and global error handling filters.
  */
 

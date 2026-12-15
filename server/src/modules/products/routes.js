@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
+import { validateBody as validate } from '../../middleware/validate.js';
 import { HttpError } from '../../utils/http-error.js';
 import { listProductMovementsController } from '../inventory/controller.js';
 import {
@@ -55,33 +56,6 @@ function handleImageUpload(req, res, next) {
       new HttpError(415, 'IMAGE_FILE_TYPE', 'Choose one JPEG, PNG, or WebP image file.')
     );
   });
-}
-
-/**
- * Higher-order middleware factory that validates request body payloads against a Zod schema.
- * Formats any validation failures into standard MicroLedger 422 HTTP responses.
- *
- * @param {import('zod').ZodSchema} schema - Zod schema to enforce on req.body.
- * @returns {import('express').RequestHandler} Express request handler middleware.
- */
-function validate(schema) {
-  return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-
-    if (!result.success) {
-      const errorIssues = result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      }));
-
-      return next(
-        new HttpError(422, 'VALIDATION_FAILED', 'Check the submitted fields.', errorIssues)
-      );
-    }
-
-    req.body = result.data;
-    return next();
-  };
 }
 
 /**

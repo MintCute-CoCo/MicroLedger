@@ -1,3 +1,5 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
+
 /**
  * Warranty Claims Repository
  *
@@ -12,7 +14,7 @@
  * @returns {Promise<string>} The configured time zone string from infrastructure TZ or 'UTC'.
  */
 export async function findStoreTimeZone(_trx) {
-  return process.env.TZ || 'UTC';
+  return getStoreTimeZone();
 }
 
 /**
@@ -231,17 +233,35 @@ export async function findClaimStatusHistory(db, claimId) {
 }
 
 /**
- * Retrieves warranty details with product and sale information, locking the warranty row.
- *
- * Purpose:
- * Verifies that the warranty exists, is not from a voided sale, and locks the warranty row
- * during claim creation.
+ * Retrieves warranty details with product and sale information, enforcing the shared
+ * deadlock-free lock order across claims, returns, and voids (T-175):
+ *   1. Parent `sales` row (`FOR UPDATE`, when sale-backed; skipped for manual warranties)
+ *   2. `warranties` row (`FOR UPDATE`)
  *
  * @param {import('knex').Knex.Transaction} trx - Active Knex transaction.
  * @param {number|string} warrantyId - Target warranty ID.
  * @returns {Promise<Object|undefined>} Warranty row with product name and sale status.
  */
 export async function findWarrantyForClaim(trx, warrantyId) {
+  const link = await trx('warranties as w')
+    .leftJoin('sale_items as si', 'si.id', 'w.sale_item_id')
+    .where('w.id', warrantyId)
+    .select('w.id', 'si.sale_id')
+    .first();
+
+  if (!link) {
+    return undefined;
+  }
+
+  // Acquire parent sale lock first when warranty is sale-backed so concurrent
+  // claim/return/void transactions serialize cleanly without deadlocks.
+  if (link.sale_id !== null && link.sale_id !== undefined) {
+    await trx('sales')
+      .where({ id: link.sale_id })
+      .forUpdate()
+      .first();
+  }
+
   const query = trx('warranties as w');
   query.join('products as p', 'p.id', 'w.product_id');
   query.leftJoin('sale_items as si', 'si.id', 'w.sale_item_id');

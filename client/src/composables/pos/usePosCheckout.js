@@ -7,7 +7,23 @@ import { fromMinorUnits } from '../../utils/format.js';
 /**
  * Static payment method options accepted by the POS checkout interface.
  */
-export const POS_PAYMENT_METHODS = ['Cash', 'Card', 'Bank transfer'];
+export const POS_PAYMENT_METHODS = ['Cash', 'Card', 'Bank transfer', 'Other'];
+
+/**
+ * Maps a UI payment method label to the API paymentMethod enum value.
+ *
+ * @param {string} label - UI payment method label.
+ * @returns {'cash'|'card'|'bank_transfer'|'other'} API enum value.
+ */
+export function toPaymentMethodValue(label) {
+  const paymentMethodMap = {
+    Cash: 'cash',
+    Card: 'card',
+    'Bank transfer': 'bank_transfer',
+    Other: 'other',
+  };
+  return paymentMethodMap[label] || 'card';
+}
 
 /**
  * Creates a UUID v4 for sale idempotency.
@@ -56,6 +72,8 @@ export function getPaymentIcon(method) {
       return 'mdi-credit-card-outline';
     case 'Bank transfer':
       return 'mdi-bank-outline';
+    case 'Other':
+      return 'mdi-wallet-outline';
     default:
       return 'mdi-credit-card-outline';
   }
@@ -195,12 +213,6 @@ export function usePosCheckout({ cart, discountCents, clearCart, onCheckoutSucce
     let saleCompleted = false;
 
     try {
-      const paymentMethodMap = {
-        Cash: 'cash',
-        Card: 'card',
-        'Bank transfer': 'bank_transfer',
-      };
-
       // Format cart lines for the API payload
       const formattedItems = cart.value.map((line) => {
         const itemPayload = {
@@ -218,7 +230,7 @@ export function usePosCheckout({ cart, discountCents, clearCart, onCheckoutSucce
 
       const currentDiscount = discountCents?.value || 0;
       const discountFormatted = fromMinorUnits(currentDiscount, 0);
-      const chosenPayment = paymentMethodMap[paymentMethod.value] || 'card';
+      const chosenPayment = toPaymentMethodValue(paymentMethod.value);
       const requestBody = {
         items: formattedItems,
         paymentMethod: chosenPayment,

@@ -622,7 +622,7 @@ export async function getSale(id) {
  */
 export async function voidSale(actor, id, reason) {
   return await runInTransaction(async (trx) => {
-    // Lock target sale row
+    // Shared lock order (T-175): 1. sales row -> 2. check returns/claims -> 3. products ascending
     const sale = await findSaleById(trx, id, true);
     if (!sale) {
       throw new HttpError(404, 'SALE_NOT_FOUND', 'Sale not found.');

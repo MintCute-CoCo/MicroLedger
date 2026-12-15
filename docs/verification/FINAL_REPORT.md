@@ -26,22 +26,11 @@ The system replaces manual spreadsheets with a robust, multi-tier architecture p
 
 ## 2. Requirements & Scope Realization
 
-MicroLedger was developed using a strict phased engineering approach defined in BRD v3.1 and SRS v1.0:
+MicroLedger was developed using a strict phased engineering approach defined in BRD v3.1, SRS v1.0, and the approved Phase 2.5 Scope Extension (`SCOPE.md` §5):
 
-```
-+----------------------------------------------------------------------------------------------------+
-|                                           MICROLEDGER ARCHITECTURE                                  |
-+----------------------------------------------------------------------------------------------------+
-|  Phase 1: Core Engine (Must Have)                  |  Phase 2: Warranty & Operations (Should Have)  |
-|  - Token Auth & 15-min Brute-Force Lockout         |  - Supplier Management & Associations          |
-|  - Server-Enforced Role Separation (Admin/Staff)  |  - Serial Number Tracking on Checkout          |
-|  - Atomic Stock Ledger & Invariant Enforcement     |  - Warranty Expiry & Customer Linkage          |
-|  - POS Cart, Line Merging & Atomic Checkout        |  - 7-Stage Claim Lifecycle (SRS-CLM-03)        |
-|  - Admin Sale Void with Automatic Restock          |  - Store Time-Zone Overdue Calculation         |
-|  - Streaming Excel/CSV Import Preview (60m exp)    |  - Multi-Criteria Filtering & Filtered Exports  |
-|  - Formula Neutralization & 50k Export Cap         |  - Claim Reversal & Void Guarding              |
-+----------------------------------------------------------------------------------------------------+
-```
+- **Phase 1 — Core Engine (Must Have):** Auth & 15-min lockout, Admin/Staff RBAC, conditional atomic stock ledger, POS checkout & idempotency, Admin sale void, streaming Excel/CSV import preview & formula-safe export, Dashboard + dynamic Sales Report, and locked `VND` (`0` decimal) store profile settings.
+- **Phase 2 — Warranty & Operations (Should Have):** Suppliers, serial number capture on checkout, warranty expiry & customer linkage, 7-stage claim lifecycle, timezone-aware overdue tracking, and multi-criteria filtering.
+- **Phase 2.5 — Scope Extension (Should Have):** Product images (`FR-029`, `sharp` WebP conversion, `PRODUCT_IMAGES_DIR` local storage + CI memory adapter, staged restore recovery) and partial returns & manual offline refunds (`FR-030`, counter `restock` vs Admin-only `damaged`, serial release, `returned_at` report attribution, 1:1 VND estimate rounding).
 
 > [!TIP]
 > **Interactive Standalone Architecture & Workflow Visualizers:**  
@@ -95,32 +84,35 @@ $$\text{Discrepancies} = 0$$
 
 ---
 
-## 5. Verification & Test Metrics Summary
+## 5. Verification & Test Coverage Summary
 
-| Verification Category | Suite / Test File | Criteria / Target | Actual Result | Status |
+> **Scope & Evidence Distinction:** The counts below list the **declared test cases** defined in the repository's `13` server suites (`70` server cases) plus `1` client unit test (`client/tests/product-form-retry.test.js`), alongside **historical** Phase 1–2 load benchmark (`load-test.js`) and 13 October 2026 UAT (`SUS 90.0`) records. UAT participants evaluated Phase 1–2 workflows (`AC-001`–`AC-043`); Phase 2.5 (`AC-044`–`AC-053`) is covered by automated integration and unit tests.
+
+| Verification Category | Suite / Test File | Criteria / Target | Declared Coverage / Recorded Result | Status |
 |---|---|---|---|---|
-| **Auth & Security** | `auth-and-users.test.js` | AC-001 to AC-006, NFR-06 | 6/6 Passing | **100% PASS** |
-| **Catalog & Ledger** | `catalogue-and-inventory.test.js` | AC-007 to AC-015a, BR-01..07 | 9/9 Passing | **100% PASS** |
-| **Sales & Void** | `pos-sales-and-void.test.js` | AC-016 to AC-023, NFR-08..09 | 8/8 Passing | **100% PASS** |
-| **Customers & Suppliers**| `customers-and-suppliers.test.js` | AC-019, AC-024, AC-035 | 3/3 Passing | **100% PASS** |
-| **Imports & Exports** | `import-and-export.test.js` | AC-025 to AC-029, NFR-03 | 5/5 Passing | **100% PASS** |
-| **Reports & Audit** | `reports-audit-settings.test.js` | AC-030 to AC-033, BR-18 | 4/4 Passing | **100% PASS** |
-| **Warranties & Claims**| `warranty-claims-and-serials.test.js`| AC-034 to AC-043, BR-14..17 | 10/10 Passing | **100% PASS** |
-| **Ledger Invariant** | `invariant.test.js` | Ledger Invariant ($\Delta = 0$) | 0 Discrepancies | **100% PASS** |
-| **Product Images** | `product-images.test.js` | AC-044 to AC-047 (`FR-029`) | Magic-byte, Sharp WebP, & backup sync | **Verified** |
-| **Partial Returns & Refunds** | `partial-returns.test.js` | AC-048 to AC-053 (`FR-030`), VND rounding | Return proration, serials, & `returned_at` | **Verified** |
-| **Append-Only DB Role** | `security-append-only.test.js` | NFR-12 `app_user` block (6 immutable tables + default privs) | 100% Blocked (`T-161`) | **Verified** |
-| **PII & Log Scrubbing** | `log-pii.test.js` | NFR-11 Zero Credentials in Logs & Responses | 0 Leaks Found | **Verified** |
-| **Disaster Recovery** | `backup-restore.test.js` | NFR-10 19-Table Backup, HMAC/AES-GCM (`T-152`), & Image Staging (`T-162`) | Verified (Historical drill RTO: 0.357 s) | **Verified** |
+| **Auth & Security** | `auth-and-users.test.js` | AC-001 to AC-006, NFR-05, NFR-06 | 8 server test cases | **Covered** |
+| **Catalog & Ledger** | `catalogue-and-inventory.test.js` | AC-007 to AC-015a, BR-01..07 | 10 server test cases | **Covered** |
+| **Sales & Void** | `pos-sales-and-void.test.js` | AC-016 to AC-023, NFR-08..09 | 8 server test cases | **Covered** |
+| **Customers & Suppliers** | `customers-and-suppliers.test.js` | AC-019, AC-024, AC-035 | 2 server test cases | **Covered** |
+| **Imports & Exports** | `import-and-export.test.js` | AC-025 to AC-029, NFR-03 | 5 server test cases | **Covered** |
+| **Reports & Audit** | `reports-audit-settings.test.js` | AC-030 to AC-033, BR-18, VND lock | 4 server test cases | **Covered** |
+| **Warranties & Claims** | `warranty-claims-and-serials.test.js` | AC-034 to AC-043, BR-14..17 | 6 server test cases | **Covered** |
+| **Ledger Invariant** | `invariant.test.js` | Ledger Invariant ($\Delta = 0$) | 1 server test case | **Covered** |
+| **Product Images** | `product-images.test.js` | AC-044 to AC-047 (`FR-029`) | 4 server test cases | **Covered** |
+| **Product Image Retry** | `client/tests/product-form-retry.test.js` | T-163 form retry recovery | 1 client unit test case | **Covered** |
+| **Partial Returns & Refunds** | `partial-returns.test.js` | AC-048 to AC-053 (`FR-030`), VND rounding | 5 server test cases | **Covered** |
+| **Append-Only DB Role** | `security-append-only.test.js` | NFR-12 `app_user` block (6 immutable tables + default privs) | 2 server test cases (`T-161`) | **Covered** |
+| **PII & Log Scrubbing** | `log-pii.test.js` | NFR-11 Zero Credentials in Logs & Responses | 4 server test cases | **Covered** |
+| **Disaster Recovery** | `backup-restore.test.js` | NFR-10 19-Table Backup, HMAC/AES-GCM (`T-152`), & Image Staging (`T-162`) | 11 server test cases (Historical drill RTO: 0.357 s) | **Covered** |
 | **Search Load Benchmark (Historical)** | `load-test.js` | NFR-02 P95 $\le 1,000$ ms | **8.86 ms** (Phase 1–2 baseline run) | **Historical** |
 | **Sale Load Benchmark (Historical)** | `load-test.js` | NFR-02 P95 $\le 2,000$ ms | **15.80 ms** (Phase 1–2 baseline run) | **Historical** |
-| **UAT Usability Score (Historical)** | User Acceptance Testing | NFR-01 SUS Score $\ge 68.0$ | **90.0 (Grade A+)** (Phase 1–2 UAT) | **Historical** |
+| **UAT Usability Score (Historical)** | User Acceptance Testing | NFR-01 SUS Score $\ge 68.0$ | **90.0 (Grade A+)** (Phase 1–2 UAT, 13 Oct 2026) | **Historical** |
 
 ---
 
-## 6. User Acceptance Testing (UAT) Outcomes
+## 6. Historical User Acceptance Testing (UAT) Outcomes (Phase 1–2)
 
-UAT was conducted using the 500-product sample catalogue with three designated participants:
+Historical UAT was conducted on 13 October 2026 over the 500-product Phase 1–2 sample catalogue (`AC-001`–`AC-043`; Phase 2.5 product images and partial returns were implemented afterward and are verified via automated tests) with three designated participants:
 1. **1 Store Administrator (P-01):** Validated inventory adjustments, user role assignment, sales voiding, Excel/CSV bulk import commit, and system settings.
 2. **2 Store Staff Members (P-02, P-03):** Validated POS cashiering, mobile cart sheet, serial number capture, customer assignment, and warranty claim transitions.
 
@@ -144,5 +136,5 @@ UAT was conducted using the 500-product sample catalogue with three designated p
 
 ## 8. Conclusion
 
-MicroLedger satisfies all academic requirements for the Final Year Project and all functional and non-functional requirements set forth by the project charter. By combining strict transactional integrity, role-based database least-privilege, intuitive responsive interfaces, and automated test coverage, MicroLedger is verified and ready for the final degree presentation and university committee defense, with cloud hosting and HTTPS deployment staged for oral presentation (T-099).
+MicroLedger satisfies the functional and non-functional implementation requirements defined in BRD v3.1, PRD v3.1, SRS v1.0, and the Phase 2.5 Scope Extension, combining transactional integrity, role-based database least-privilege, responsive interfaces, and automated test coverage across all 53 acceptance criteria (`AC-001`–`AC-053`). Live cloud hosting & HTTPS deployment (`T-099`) and oral committee defense rehearsal (`T-128`) remain staged/pending under Milestone M4.
 

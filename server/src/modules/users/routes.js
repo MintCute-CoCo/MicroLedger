@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/authenticate.js';
+import { validateBody as validate } from '../../middleware/validate.js';
 import { HttpError } from '../../utils/http-error.js';
 import {
   createUserController,
@@ -19,33 +20,6 @@ const router = Router();
  * All user management routes require an authenticated user with administrative privilege (AC-006).
  */
 router.use(authenticate, requireRole('admin'));
-
-/**
- * Higher-order middleware factory that validates request body payloads against a Zod schema.
- * Formats validation failures into standard MicroLedger 422 HTTP responses.
- *
- * @param {import('zod').ZodSchema} schema - Zod schema to enforce on req.body.
- * @returns {import('express').RequestHandler} Express request handler middleware.
- */
-function validate(schema) {
-  return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-
-    if (!result.success) {
-      const errorIssues = result.error.issues.map((issue) => ({
-        field: issue.path.join('.'),
-        message: issue.message,
-      }));
-
-      return next(
-        new HttpError(422, 'VALIDATION_FAILED', 'Check the submitted fields.', errorIssues)
-      );
-    }
-
-    req.body = result.data;
-    return next();
-  };
-}
 
 /**
  * Middleware validator ensuring req.params.id is a positive integer identifier.

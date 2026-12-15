@@ -1,3 +1,4 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
 import { requireDatabase } from '../../db/knex.js';
 
 /**
@@ -299,7 +300,7 @@ export function productExists(trxOrDb, id) {
  * @returns {Promise<string>} Store time zone string from infrastructure TZ (defaults to 'UTC').
  */
 export async function findStoreTimeZone(_trxOrDb) {
-  return process.env.TZ || 'UTC';
+  return getStoreTimeZone();
 }
 
 /**

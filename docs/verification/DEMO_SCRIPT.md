@@ -12,7 +12,7 @@
 
 ### Objectives
 1. Demonstrate how MicroLedger replaces error-prone spreadsheets with an authoritative PostgreSQL ledger.
-2. Demonstrate core workflows: POS checkout, role security, inventory audit trails, Excel imports, and the 7-status warranty claims lifecycle.
+2. Demonstrate core workflows: POS checkout, role security, product images, partial returns & manual refunds, inventory audit trails, Excel imports, and the 7-status warranty claims lifecycle.
 3. Highlight architectural guarantees: atomic stock deduction, ledger invariant ($\Delta = 0$), append-only database security (`app_user`), and responsive UI across desktop and mobile.
 
 ### Pre-Demo Checklist (2 minutes before presentation)
@@ -40,9 +40,10 @@
 ### Part 2: Role Security & Staff Cost-Masking (2 Mins)
 - **Action:** Open Window B (Mobile / Staff view). Log in as `minhanh`.
 - **Showcase:**
-  1. Navigate to **Catalogue / Products**.
-  2. Notice that the catalog displays product names, SKUs, and retail selling prices, but **Cost Price** is completely invisible.
-  3. Notice that administrative modules (User Management, System Settings, Sales Voiding, Excel Import/Export) are inaccessible or hidden.
+  1. Navigate to **Products** as Admin (`admin`). Open a product (e.g., `CPU-INT-14400F`), upload a `.png`/`.jpg`/`.webp` image (≤ 2 MB), and save. Show that the server validates magic bytes, strips EXIF, and converts to WebP (`FR-029`, `AC-044`), while products without images render a neutral icon fallback.
+  2. Switch to Window B (Mobile / Staff view) as `minhanh`. Open **Products** and **POS**:
+     - Confirm the uploaded product image appears in both Catalog and POS.
+     - Confirm **Cost Price** is completely invisible in Catalog, and administrative modules (User Management, System Settings, Sales Voiding, Excel Import/Export) are inaccessible.
 - **Key Defense Point:**
   > "Role enforcement is not just cosmetic UI hiding. The backend controller and service explicitly scrub cost prices and profit margin calculations from the JSON response before sending it over HTTP. Even if a cashier inspects the browser DevTools network tab, sensitive wholesale margins are never leaked."
 
@@ -52,7 +53,7 @@
 - **Action:** Stay in Window B (Mobile view, width = 360 px).
 - **Showcase:**
   1. Click **POS** in the navigation bar.
-  2. Search for a product (e.g. `CPU-INT-12400F` or `Kingston`). Note instantaneous ranked lookup.
+  2. Search for a product (e.g. `CPU-INT-14400F` or `Kingston`). Note instantaneous ranked lookup.
   3. Add the item to cart. Add it a second time: show that line items are automatically merged rather than duplicated.
   4. Tap the **Cart** bottom sheet on mobile. Show the ergonomic 44 px touch buttons for quantity increment.
   5. Select an existing customer or enter customer name `Nguyen Van A` with phone `0901234567`.
@@ -91,11 +92,11 @@
 ### Part 6: Serial Numbers & 7-Stage Warranty Lifecycle (4 Mins)
 - **Action:** In Window A, go to **POS**.
 - **Showcase:**
-  1. Add a serial-tracked product (`MSI RTX 4060 Ventus 2X`, warranty period: 36 months).
-  2. Notice that the checkout prompts for a **Serial Number**. Input `SN-MSI-4060-0812`.
+  1. Add a serial-tracked product (`GPU-MSI-6800XT-16G` — `MSI Gaming X Trio AMD Radeon RX 6800 XT 16GB`, warranty period: 36 months).
+  2. Notice that the checkout prompts for a **Serial Number**. Input `SN-MSI-6800XT-0812`.
   3. Complete the sale with customer phone `0988776655`.
   4. Navigate to **Warranty Claims**.
-  5. Search warranty by serial `SN-MSI-4060-0812`. Click **Create Claim**.
+  5. Search warranty by serial `SN-MSI-6800XT-0812`. Click **Create Claim**.
   6. Enter defect: `Artifacting under load on DisplayPort 1`. Status is now `Submitted`.
   7. Click **Send to Supplier**: Select supplier `MSI Vietnam Service Center`, set expected return date (e.g. 5 days from today). Status becomes `With Supplier`.
   8. Highlight the **Days with Supplier** and **Overdue** calculation computed dynamically in the store's configured time zone (`Asia/Ho_Chi_Minh`).
@@ -117,11 +118,20 @@
 
 ---
 
+### Part 7B: Partial Returns & Manual Offline Refunds (2 Mins)
+- **Action:** In Window B (Staff `minhanh`), open **Sales History** or **Returns & Refunds** (`/returns`).
+- **Showcase:**
+  1. Select a completed sale (`S-000001`), choose `1` unit to return, confirm `Restock into inventory`, and point out that Staff cannot select `Damaged / Defective` (Admin-only per `FR-030`, `AC-049`).
+  2. Check the manual offline refund confirmation box, select refund method **Cash**, and submit. Show the generated `R-000001` return receipt and whole-VND refund estimate parity (`T-164`).
+  3. Switch to Window A (Admin) in **Inventory** and **Sales Report** (`/reports/sales`): show the `return_restock` ledger entry and verify that the refund is attributed to `returned_at` without mutating the original `sales` or `sale_items` rows (`AC-052`).
+
+---
+
 ### Part 8: Verification & Quality Assurance Summary (2 Mins)
 - **Action:** Bring up the terminal.
 - **Showcase:**
   1. Run `npm test` in `server/`.
-  2. Show that all automated acceptance test suites pass with 100% green status.
+  2. Show all `13` server automated suites (`70` test cases covering `AC-001` through `AC-053`) plus `client/tests/product-form-retry.test.js`.
   3. Run `node scripts/load-test.js` to demonstrate real-time load performance (historical Phase 1–2 baseline run):
      - Historical P95 search latency: **8.86 ms** (target $\le 1,000$ ms)
      - Historical P95 sale transaction latency: **15.80 ms** (target $\le 2,000$ ms)

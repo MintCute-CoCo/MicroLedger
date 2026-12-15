@@ -50,15 +50,16 @@
 - Completed POS checkout and sales register component decomposition into focused sub-components (T-137).
 - Addressed all backend findings: guarded destructive scripts (`clean.js`, `reset.js`; T-129); enforced immutable grants on runtime role for `sales`, `sale_items`, `audit_logs`, `inventory_transactions` (T-130); verified 16-table backup, true restore drill, and 7-day retention (T-065, T-131); added OWASP security headers and fail-closed env validation (T-132); resolved uuid vulnerability advisory (T-133); corrected documentation claims in README, UAT script, and final report (T-134).
 - Closed all remaining security, migration, restore, and form-recovery follow-ups (`T-145–T-152`, `T-161–T-163`): enforced HMAC/AES-GCM production restore authentication (`T-152`), migration-time append-only grants and default-privilege safety on return tables (`T-161`), pre-flight staged product-image restore with truthful rollback (`T-162`), and product-create/image-upload retry preservation (`T-163`).
-- Locked single domestic currency to `VND` with `0` decimal places (`BSR.md` §4.6, `SRS-SET-01`, `T-164`, `T-165`), updated Vietnam PC hardware & UAT seeds to whole-VND pricing, rejected fractional VND and currency/precision writes on the server, and aligned client partial-return estimate rounding (`floor` per unit, final-unit reconciliation) 1:1 with the API across 13 server test suites (`70` cases) plus 1 client unit test.
+- Completed backend reliability, cleanup & workload hardening (`T-166`–`T-173`) and POS payment/header alignment (`T-174`): bounded graceful HTTP + Knex pool shutdown (`shutdown.js`), Zod validation of `DB_POOL_MAX` (`1..50`, default `10`) in `env.js`, evidence-backed `inv_tx_created_at_idx` index (`1.136 ms` → `0.046 ms` via `EXPLAIN ANALYZE`), streaming CSV/XLSX dataset exports (`stream-writer.js`) with disconnect/error listener cleanup (`T-170`), shared `validateBody` middleware (`T-171`), centralized `getStoreTimeZone` (`T-172`), `imports/file-parser.js` split (`T-173`), POS `Other` payment mapping, and Vuetify heading layout utilities.
+- Completed warranty lifecycle integrity (`T-175`, `T-176`): enforced shared `sales` → `warranties` → `products` (ascending) lock order across claim creation, partial returns, and sale voiding (`T-175`) while preserving manual warranties, and blocked `tracks_serial` changes (`false -> true` and `true -> false`) in product updates and imports once `sale_items` history exists (`409 PRODUCT_HAS_SALE_HISTORY`, `T-176`). All `17` server suites (`82` tests) passed against isolated `microledger_test_isolated`; the two client suites (`3` tests) passed.
 
 ## 5. Dependencies (Resolved)
 
 - Real sample Excel files and PC hardware catalog (O-03) verified in S4 with import/export templates.
-- Container architecture, PostgreSQL 16 integration, and immutable DB grants (`app_user`) verified (T-130); HTTPS production deployment staged for committee presentation (T-099).
+- Container architecture, PostgreSQL 16 integration, and immutable DB grants (`app_user`) established (`T-130`, `T-161`); live cloud hosting & HTTPS verification remain staged for M4 committee presentation (`O-04`, `T-099`).
 - Daily backup, seven-day retention, and complete 19-table + product-image restore verified with sequence resets and pre-commit staging (`T-065`, `T-131`, `T-162`).
-- Currency (VND) and time zone (`Asia/Ho_Chi_Minh` via container `TZ`) (O-01, O-02) resolved for receipts and reports.
-- UAT participants (1 Admin, 2 Staff) (O-06) verified with SUS 90/100 score.
+- Locked domestic currency (`VND`, `0` decimals, read-only) and time zone (`Asia/Ho_Chi_Minh` via container `TZ`) (`O-01`, `O-02`, `T-165`) aligned for receipts and reports.
+- Historical Phase 1–2 UAT participants (1 Admin, 2 Staff) (`O-06`) recorded with SUS 90/100 score (`13 Oct 2026`); Phase 2.5 covered by automated tests.
 ## 6. Risk buffer rules
 
 - If Phase 1 slips past week 11, drop Should items first (never Must). Phase 2 items are cut from the end: filtering, serials, then advanced reports.

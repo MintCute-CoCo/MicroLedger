@@ -13,6 +13,8 @@
 
 User Acceptance Testing (UAT) evaluates the MicroLedger web application in realistic operational conditions to verify business requirements (BRD v3.1), product workflows (PRD v3.1), and software specifications (SRS v1.0).
 
+> **Historical Scope Note:** This UAT report records the **Phase 1 & Phase 2** interactive evaluation conducted on 13 October 2026 (`AC-001` through `AC-043`: 22 Must Have + 8 Should Have scenarios). Phase 2.5 Scope Extension features (**Product Images** `FR-029` / `AC-044`–`AC-047` and **Partial Returns & Refunds** `FR-030` / `AC-048`–`AC-053`) were delivered after this UAT session and are verified by automated integration suites (`server/tests/product-images.test.js` and `server/tests/partial-returns.test.js`).
+
 ### Key Acceptance Targets (BRD §12 & NFR-01)
 1. **Must Have Pass Rate:** 100% of Must Have test scenarios pass.
 2. **Should Have Pass Rate:** ≥ 90% of Should Have test scenarios pass (100% achieved).
@@ -37,7 +39,7 @@ Per BRD §12, UAT requires at least 1 Store Administrator and 2 Staff Members:
 
 1. **Database Baseline:** PostgreSQL 16 running locally on port 5432.
 2. **Catalog Seed:** Run `npm run seed` and `npm run seed:uat` to populate 500 catalog items with realistic categories, varied stock levels, and warranty rules.
-3. **App Verification:** Run `npm test` in `server/` to confirm all 43 automated acceptance criteria pass before starting interactive sessions.
+3. **App Verification:** Run `npm test` in `server/` to confirm all 53 automated acceptance criteria (`AC-001` to `AC-043` from Phase 1–2 plus `AC-044` to `AC-053` from Phase 2.5) pass before starting interactive sessions. Note: current `003_pc_hardware_catalog.js` team seeds use `admin`, `manager_duc`, `minhanh`, `cashier_lan`, `stock_tuan`, and `stock_assistant`; `staff2` in §2 reflects the historical October 2026 UAT roster.
 
 ---
 

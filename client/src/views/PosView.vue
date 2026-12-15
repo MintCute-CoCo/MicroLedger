@@ -1,5 +1,4 @@
 <script setup>
-import { onMounted } from 'vue';
 import { displaySettings } from '../utils/format.js';
 import PosProductCatalog from '../components/pos/PosProductCatalog.vue';
 import PosCheckoutPanel from '../components/pos/PosCheckoutPanel.vue';
@@ -44,19 +43,12 @@ const {
   receiptDialogSale,
   receiptDialogOpen,
 } = usePos();
-
-onMounted(() => {
-  // Ensure no stale 'Other' payment option persists
-  if (paymentMethod.value === 'Other') {
-    paymentMethod.value = 'Card';
-  }
-});
 </script>
 
 <template>
   <v-container fluid class="pa-4 pa-md-6 pos-page">
     <!-- Header Section with register live status -->
-    <div class="page-heading">
+    <div class="page-heading d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
       <div>
         <div class="text-overline text-medium-emphasis">
           SALES

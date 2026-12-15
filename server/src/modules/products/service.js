@@ -11,6 +11,7 @@ import {
 import {
   countProductsQuery,
   findCategory,
+  hasProductSaleHistory,
   insertOpeningMovement,
   insertProduct,
   insertProductAudit,
@@ -265,6 +266,22 @@ export async function updateProduct(user, id, changes) {
           'CATEGORY_INACTIVE',
           'Reactivate the product category before reactivating this product.'
         );
+      }
+
+      // Guard: Reject changing tracks_serial once product has historical sale lines (T-176)
+      if (
+        changes.tracksSerial !== undefined &&
+        Boolean(changes.tracksSerial) !== Boolean(current.tracks_serial)
+      ) {
+        const soldBefore = await hasProductSaleHistory(trx, id);
+        if (soldBefore) {
+          throw new HttpError(
+            409,
+            'PRODUCT_HAS_SALE_HISTORY',
+            'Cannot change serial tracking after a product has sale history.',
+            { field: 'tracksSerial' }
+          );
+        }
       }
 
       // Guard: Changing category requires that target category is active

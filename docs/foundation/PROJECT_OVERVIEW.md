@@ -1,7 +1,7 @@
 # MicroLedger — Project Overview
 
 > Responsive Web POS, Inventory & Warranty Tracking for small retail stores
-> Baseline: BRD v3.1 · PRD v3.1 · SRS v1.0 · Last updated: November 2026
+> Baseline: BRD v3.1 · PRD v3.1 · SRS v1.0 · Phase 2.5 Extension (v1.1) · Last updated: December 2026
 
 ## 1. What is MicroLedger?
 
@@ -24,17 +24,18 @@ It is deliberately **not** an ERP, an accounting system or a repair-shop system.
 
 | Role | Typical person | Main use |
 |---|---|---|
-| Admin | Store owner / manager | Configure store profile/currency, import, adjust stock, void sales, reports, users |
+| Admin | Store owner / manager | Configure store profile (name, address, phone), import, adjust stock, void sales, handle damaged returns, reports, users |
 | Staff | Counter employee | Sell, receive stock, look up customers, handle claims, print receipts |
 
 ## 3. Feature summary by phase
 
 | Phase | Content |
 |---|---|
-| **Phase 1 — Core (Must)** | Login and users, roles, products, categories, inventory and movement history, stock-in and adjustment, POS sales (payment method, optional discount), printable thermal receipts, sale void, customers, Excel/CSV import with preview, export, dashboard and reports, search, audit log, store settings (currency, decimals, store profile) |
+| **Phase 1 — Core (Must)** | Login and users, roles, products, categories, inventory and movement history, stock-in and adjustment, POS sales (payment method, optional discount), printable thermal receipts, sale void, customers, Excel/CSV import with preview, export, dashboard and reports, search, audit log, store settings (store profile; single domestic currency locked to `VND` with `0` decimals) |
 | **Phase 2 — Warranty (Should)** | Low-stock alert, suppliers, per-product warranty, claims with 7 statuses, supplier/return tracking with overdue calculation, serial numbers, advanced filtering |
-| **Phase 3 — UAT** | User acceptance testing, defect fixing, hardening, final documentation |
-| **Could Have** | Barcode scanning, purchase orders, product images, partial returns/refunds, price override with approval, expiry notifications, profit analytics |
+| **Phase 2.5 — Scope Extension (Should)** | Product images (Admin upload/replace/remove, `sharp` WebP conversion, `PRODUCT_IMAGES_DIR` local storage + CI memory adapter, backup sync) and partial returns & manual offline refunds (`R-000001`, Staff counter `restock`, Admin-only `damaged`, serial release, `returned_at` report attribution) |
+| **Phase 3 / M4 — Verification & Delivery** | Historical Phase 1–2 UAT completed (`SUS 90.0`); Phase 2.5 implemented and covered by automated tests; production cloud hosting (`T-099`) and oral defense rehearsal (`T-128`) staged for Milestone M4 |
+| **Could Have** | Barcode scanning, purchase orders, price override with approval, expiry notifications, profit analytics |
 
 ## 4. Technology (selected)
 
@@ -54,8 +55,8 @@ It is deliberately **not** an ERP, an accounting system or a repair-shop system.
 2. All business rules live in the API service layer; database constraints are the backstop.
 3. Every stock change happens inside one database transaction and writes one ledger row.
 4. Negative stock is impossible (`CHECK (stock_qty >= 0)`).
-5. Money is `NUMERIC(12,2)`; timestamps are UTC `TIMESTAMPTZ`. Store timezone (GMT+7) is anchored via container `TZ=Asia/Ho_Chi_Minh`. Store profile metadata (name, address, telephone) is customizable in Settings.
-6. Sales, ledger and audit records are append-only; database role `app_user` has `UPDATE` and `DELETE` revoked on ledger and audit tables.
+5. Money is stored as `NUMERIC(12,2)` in PostgreSQL and serialized as 2-decimal strings in JSON under a locked single-currency `VND` (`0` decimal places, no FX conversion) policy; timestamps are UTC `TIMESTAMPTZ`. Store timezone (GMT+7) is anchored via container `TZ=Asia/Ho_Chi_Minh`. Store profile metadata (name, address, telephone) is customizable in Settings.
+6. Sales, sale items, returns, ledger and audit records are append-only; database role `app_user` has `UPDATE` and `DELETE` revoked on `audit_logs`, `inventory_transactions`, `sale_items`, `sale_returns`, `sale_return_items`, and `sale_return_item_serials` (with column-scoped void updates on `sales`).
 7. Frontend strictly uses Vuetify 3 component primitives (`v-container`, `v-row`, `v-col`, `v-card`, `v-data-table` / `ResponsiveTable`, `v-btn`, etc.); raw HTML tables and scoped CSS layout hacks are prohibited.
 8. Operational Dashboard (Today + 7-Day snapshot) is decoupled from analytical Sales Report (`/reports/sales`, dynamic date ranges, aggregations, net revenue).
 9. Authentic reference domain fixtures (PC hardware catalog seeds: Intel, MSI, Corsair, WD, Kingston); zero Faker.js or random string hashes.
@@ -91,4 +92,4 @@ The documentation suite is structured into dedicated domain folders:
 | **Guidelines** | [AGENTS.md](../guidelines/AGENTS.md) | Coding discipline and quality rules |
 | **Index** | [README.md](../README.md) | Central entry point |
 
-Open items O-01 (VND/0 decimals), O-02 (container `TZ=Asia/Ho_Chi_Minh`), O-03 (authentic PC hardware catalog), O-04 (containerized hosting), O-05 (PostgreSQL 16 role permissions), O-06 (UAT 1 Admin + 2 Staff), and O-07 (Staff stock-in confirmed) are all fully resolved and closed in [`../management/STATUS.md`](../management/STATUS.md).
+Open items O-01 (`VND`/0 decimals locked), O-02 (container `TZ=Asia/Ho_Chi_Minh`), O-03 (authentic PC hardware catalog), O-05 (PostgreSQL 16 role permissions), O-06 (historical Phase 1–2 UAT: 1 Admin + 2 Staff), and O-07 (Staff stock-in confirmed) are closed in [`../management/STATUS.md`](../management/STATUS.md). For O-04, containerization architecture is defined, while production cloud deployment (`T-099`) and committee defense rehearsal (`T-128`) remain staged for Milestone M4.

@@ -268,6 +268,20 @@ export function updateProductRow(trx, id, changes) {
 }
 
 /**
+ * Checks whether a product appears in any historical `sale_items` record.
+ *
+ * @param {import('knex').Knex | import('knex').Knex.Transaction} db - Database or transaction handle.
+ * @param {number|string} productId - Product primary key.
+ * @returns {Promise<boolean>} True when at least one historical sale line references this product.
+ */
+export async function hasProductSaleHistory(db, productId) {
+  const row = await db('sale_items')
+    .where({ product_id: productId })
+    .first('id');
+  return Boolean(row);
+}
+
+/**
  * Inserts an audit log entry for product-related lifecycle events.
  *
  * @param {import('knex').Knex.Transaction} trx - Active database transaction client.

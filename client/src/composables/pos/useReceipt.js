@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { toMinorUnits } from '../../utils/format.js';
+import { formatPaymentMethod } from '../sales/useSalesFilters.js';
 
 /**
  * Normalizes an amount into integer cents for formatMoney(cents).
@@ -50,7 +51,7 @@ export function useReceipt(saleRef) {
     const cashier = raw.staffName || raw.staff || 'Cashier';
     const customer = raw.customerName || raw.customer || 'Walk-in Customer';
     const phone = raw.customerPhone || '';
-    const payment = raw.paymentMethod || raw.payment || 'Card';
+    const payment = formatPaymentMethod(raw.paymentMethod || raw.payment || 'card');
 
     const isGlobalCents = Boolean(raw._isCents);
     const totalCents = parseToCents(raw.total, isGlobalCents);

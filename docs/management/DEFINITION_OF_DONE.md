@@ -49,8 +49,8 @@ The unchecked boxes below are a per-task evidence template. They are not project
 - [x] **Resilient State & Error Handling**: Loading, empty, and error alert banners are handled across all panels; submission buttons disable during in-flight requests. Stale POS catalog searches are aborted to prevent out-of-order race conditions.
 
 ### 1.2 Frontend Build & Code Integrity
-- [x] **Zero Build Errors**: Production build (`npm run build` in `client/`) passes cleanly with zero warnings or errors in < 1 second.
-- [x] **Anti-Slop & Design Taste (`tasteskill v2`)**: 0 FAIL in tasteskill linter; flat achromatic ledger aesthetic; zero fuzzy drop shadows on resting elements; zero decorative UI emojis; zero radial gradients.
+- [x] **Zero Build Errors**: Production build (`npm run build` in `client/`) passes cleanly in recorded local/CI builds without warnings or errors.
+- [x] **Anti-Slop & Design Taste (`tasteskill v2`)**: Baseline client audit recorded 0 FAIL; flat achromatic ledger aesthetic, zero fuzzy drop shadows on resting elements, zero decorative UI emojis, zero radial gradients.
 - [x] **ResponsiveTable Vuetify 3 Primitives**: Universal data grid wrapper built exclusively with Vuetify 3 components (`v-card`, `v-row`, `v-col`), with zero custom CSS grids and zero `px` font sizes.
 - [x] **API-Only Client Data Access**: Removed standalone mock data, request interception, demo login shortcuts, and the `VITE_DEMO_MODE` switch. Browser application data is provided by the Express API, consistent with SRS §1.2.
 - [x] **Clean Dependency Footprint**: Only authorized dependencies utilized (Vue 3, Vite 8, Vuetify 3, Pinia 4, Vue Router 4, @mdi/font).
@@ -89,10 +89,10 @@ Criteria governing backend release readiness and automated CI verification:
 - [x] **Server-Side File Processing**: Spreadsheet imports (`.xlsx`, `.csv`) processed in-memory via streaming ExcelJS with 60-minute preview TTL; export formulas neutralized.
 
 ### 3.2 Testing, CI & Verification
-- [x] **Automated Acceptance Suite**: All 53 functional acceptance criteria (`AC-001` through `AC-053`) verified against a live PostgreSQL test instance across 13 server test suites (`70` cases) plus `1` client form-retry unit test (`client/tests/product-form-retry.test.js`).
+- [x] **Automated Acceptance Suite**: All 53 functional acceptance criteria (`AC-001` through `AC-053`) plus reliability, POS payment cleanup, and warranty lifecycle integrity (`T-166`–`T-176`) map to `17` server test suites (`82` cases) and `2` client unit test suites (`3` cases in `client/tests/`).
 - [x] **Automated GitHub Actions CI**: Continuous integration workflow (`.github/workflows/ci.yml`) executes client build, Knex migrations, application role provisioning, seed population, and server test suites on Ubuntu with PostgreSQL 16.
-- [x] **Performance Benchmarks**: P95 product search latency $\le 1,000$ ms and P95 sales latency $\le 2,000$ ms verified via `scripts/load-test.js`.
-- [x] **Authentic PC Hardware Seeds**: Database populated with authentic Vietnamese PC hardware store inventory (Intel, AMD, MSI, Corsair, WD, Kingston) across 500+ records.
-- [x] **Live UAT Verification**: UAT completed with 1 Store Owner and 2 Staff members over the authentic catalog (`npm run seed:uat`), achieving SUS score $\ge 68.0$ (achieved 90.0/100).
+- [x] **Performance Benchmarks (Historical Baseline)**: P95 product search latency $\le 1,000$ ms and P95 sales latency $\le 2,000$ ms verified in recorded baseline runs via `scripts/load-test.js`.
+- [x] **Authentic PC Hardware Seeds**: Database populated with authentic Vietnamese PC hardware store inventory (Intel, AMD, MSI, Corsair, WD, Kingston) across 500+ records (`seed:pc` / `seed:uat`).
+- [x] **Historical Phase 1–2 UAT**: Recorded Phase 1–2 UAT (13 Oct 2026) with 1 Admin and 2 Staff over the 500-item catalog (`AC-001`–`AC-043`) achieved SUS `90.0/100` (target $\ge 68.0$); Phase 2.5 features (`AC-044`–`AC-053`) are covered by automated tests.
 - [ ] **Production Cloud Deployment**: Final production cloud hosting verification scheduled for oral committee presentation.
 - [ ] **Final Defense Rehearsal**: Committee walkthrough and final release sign-off completed (governed by milestone M4; T-128 reconciled).

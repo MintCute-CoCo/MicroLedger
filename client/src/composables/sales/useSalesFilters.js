@@ -9,7 +9,7 @@ export const SALE_STATUS_OPTIONS = ['All statuses', 'Completed', 'Voided'];
 /**
  * Available payment method filter choices.
  */
-export const SALE_PAYMENT_OPTIONS = ['All payments', 'Cash', 'Card', 'Bank transfer'];
+export const SALE_PAYMENT_OPTIONS = ['All payments', 'Cash', 'Card', 'Bank transfer', 'Other'];
 
 /**
  * Maps a database payment method key to a human-readable title.

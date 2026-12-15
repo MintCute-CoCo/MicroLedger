@@ -1,3 +1,5 @@
+import { getStoreTimeZone } from '../../config/timezone.js';
+
 /**
  * Exports Repository
  *
@@ -12,7 +14,7 @@
  * @returns {Promise<string>} Configured time zone string from infrastructure TZ or 'UTC'.
  */
 export async function findStoreTimeZone(_db) {
-  return process.env.TZ || 'UTC';
+  return getStoreTimeZone();
 }
 
 /**
