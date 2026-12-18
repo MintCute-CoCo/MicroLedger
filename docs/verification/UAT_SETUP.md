@@ -57,20 +57,27 @@ npm run migrate
 # 2. Configure restricted app_user role permissions
 npm run db:role
 
-# 3. Seed initial admin, settings, and base catalog
+# 3. Seed initial Administrator account and default store settings (001_initial_admin.js)
 npm run seed
 ```
 
-### Authentic PC Hardware Catalog Seed
+### Authentic PC Hardware Catalog Seed (6-Product Demo)
 ```powershell
-# Populates authentic Vietnamese PC hardware inventory (Intel, MSI, Corsair, WD, Kingston)
-npm run seed:pc
+# Non-destructively populates the 6-product authentic Vietnamese PC hardware demo catalog,
+# missing store team accounts (requires PC_DEMO_ADMIN_PASSWORD & PC_DEMO_STAFF_PASSWORD env vars),
+# suppliers, customers, and opening ledger rows (preserves existing users and historical attribution)
+$env:PC_DEMO_ADMIN_PASSWORD='<admin-pass>'; $env:PC_DEMO_STAFF_PASSWORD='<staff-pass>'; npm run seed:pc
+
+# Optional (isolated dev/UAT database ONLY): require BOTH PC_SEED_WIPE=YES and PC_SEED_WIPE_TARGET=<db_name>
+# to wipe dummy/non-allowlist artifacts first; ordinary local `microledger` is refused without PC_SEED_WIPE_TARGET
+# $env:PC_SEED_WIPE='YES'; $env:PC_SEED_WIPE_TARGET='microledger_test_isolated'; npm run seed:pc
 ```
 
 ### 500-Item Enterprise UAT Catalog Seed
 ```powershell
-# Populates 500 catalog items for large-scale stress testing and search benchmarks
-npm run seed:uat
+# Optional: populates 500 authentic PC hardware items for large-scale stress testing and search benchmarks
+# Requires UAT_SEED_CONFIRM=YES and a guarded local/dev database target
+$env:UAT_SEED_CONFIRM='YES'; npm run seed:uat
 ```
 
 ### Complete Database Reset & Fresh Seed

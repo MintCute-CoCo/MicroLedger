@@ -55,58 +55,79 @@
  */
 
 import { hashPassword } from '../../utils/passwords.js';
+import { assertDestructiveOperationAllowed } from '../target-guard.js';
 
 // ============================================================================
 // SECTION 1: STATIC STORE DATA DEFINITIONS
 // ============================================================================
 
 /**
- * Exact store team user definitions: 2 Admins and 4 Staff members.
+ * Exact store team user definitions (2 Admins and 4 Staff members).
+ * Passwords are never embedded in source; they are supplied via environment variables.
  */
 const STORE_TEAM_USERS = [
   {
     username: 'admin',
     full_name: 'System Admin',
     role: 'admin',
-    password: 'adminpassword123',
     status: 'active',
   },
   {
     username: 'manager_duc',
     full_name: 'Store Manager Duc',
     role: 'admin',
-    password: 'AdminPassword@123',
     status: 'active',
   },
   {
     username: 'minhanh',
     full_name: 'Cashier Minh',
     role: 'staff',
-    password: 'staffpassword123',
     status: 'active',
   },
   {
     username: 'cashier_lan',
     full_name: 'Cashier Lan',
     role: 'staff',
-    password: 'StaffPassword@123',
     status: 'active',
   },
   {
     username: 'stock_tuan',
     full_name: 'Stock Manager Tuan',
     role: 'staff',
-    password: 'StaffPassword@123',
     status: 'active',
   },
   {
     username: 'stock_assistant',
     full_name: 'Stock Assistant Huy',
     role: 'staff',
-    password: 'StaffPassword@123',
     status: 'active',
   },
 ];
+
+/**
+ * Converts a decimal monetary string into integer minor units (cents) using BigInt.
+ *
+ * @param {string|number|null} amount - Monetary string (e.g. "3190000.00").
+ * @returns {bigint} Integer minor units in cents.
+ */
+export function toMinorUnitsBigInt(amount) {
+  const amountStr = String(amount ?? '0').trim();
+  const [wholePart = '0', fractionPart = ''] = amountStr.split('.');
+  const paddedFraction = fractionPart.padEnd(2, '0').slice(0, 2);
+  return BigInt(wholePart) * 100n + BigInt(paddedFraction);
+}
+
+/**
+ * Converts a BigInt minor-unit count (cents) into a 2-decimal monetary string.
+ *
+ * @param {bigint} minorUnits - Integer minor units in cents.
+ * @returns {string} Formatted decimal string (e.g. "3190000.00").
+ */
+export function fromMinorUnitsBigInt(minorUnits) {
+  const units = minorUnits / 100n;
+  const cents = minorUnits % 100n;
+  return `${units}.${String(cents).padStart(2, '0')}`;
+}
 
 /**
  * Authentic PC hardware suppliers, wholesale distributors, and RMA service hubs.
@@ -669,90 +690,103 @@ async function safelyRemoveDummyData(trx) {
 // ============================================================================
 
 /**
- * Seeds the exact store team (2 Admins and 4 Staff members).
- * Safely removes extraneous test accounts while preserving system administrator
- * privileges and reassigning references.
+ * Resolves a team member's initial password from environment variables without hardcoded fallbacks.
+ *
+ * @param {string} role - User role ('admin' | 'staff').
+ * @returns {string} Validated password from environment.
+ */
+function resolveTeamPasswordFromEnv(role) {
+  const raw = role === 'admin'
+    ? (process.env.PC_DEMO_ADMIN_PASSWORD || process.env.INITIAL_ADMIN_PASSWORD)
+    : (process.env.PC_DEMO_STAFF_PASSWORD || process.env.DEFAULT_STAFF_PASSWORD);
+
+  if (!raw || raw.length < 8 || raw.length > 128) {
+    const varName = role === 'admin'
+      ? 'PC_DEMO_ADMIN_PASSWORD (or INITIAL_ADMIN_PASSWORD)'
+      : 'PC_DEMO_STAFF_PASSWORD (or DEFAULT_STAFF_PASSWORD)';
+    throw new Error(`${varName} (8-128 chars) is required to provision new demo ${role} accounts`);
+  }
+  return raw;
+}
+
+/**
+ * Seeds missing store team members (2 Admins and 4 Staff members) without deleting
+ * existing users or rewriting historical actor attribution on the default path.
+ * Only when allowWipe=true (PC_SEED_WIPE=YES on a guarded target) are non-allowlist
+ * test accounts cleaned up.
  *
  * @param {import('knex').Knex.Transaction} trx - Active Knex transaction.
- * @param {object} defaultAdmin - Root admin user record for FK reassignments.
+ * @param {object} defaultAdmin - Root admin user record for optional wipe FK reassignments.
+ * @param {object} [options] - Seeding options.
+ * @param {boolean} [options.allowWipe=false] - Whether explicit PC_SEED_WIPE=YES cleanup is enabled.
  */
-async function seedStoreTeam(trx, defaultAdmin) {
+async function seedStoreTeam(trx, defaultAdmin, { allowWipe = false } = {}) {
   const allowedUsernames = STORE_TEAM_USERS.map((u) => u.username.toLowerCase());
 
-  // Reassign foreign keys of any non-team test accounts before deletion
-  const extraUsers = await trx('users')
-    .whereNotIn(trx.raw('lower(username)'), allowedUsernames)
-    .select('id', 'username');
+  if (allowWipe) {
+    // Reassign foreign keys of non-team test accounts only during explicit PC_SEED_WIPE=YES cleanup
+    const extraUsers = await trx('users')
+      .whereNotIn(trx.raw('lower(username)'), allowedUsernames)
+      .select('id', 'username');
 
-  const extraUserIds = extraUsers.map((u) => u.id);
+    const extraUserIds = extraUsers.map((u) => u.id);
 
-  if (extraUserIds.length > 0) {
-    await trx('refresh_tokens')
-      .whereIn('user_id', extraUserIds)
-      .delete();
+    if (extraUserIds.length > 0) {
+      await trx('refresh_tokens')
+        .whereIn('user_id', extraUserIds)
+        .delete();
 
-    await trx('sales')
-      .whereIn('user_id', extraUserIds)
-      .update({ user_id: defaultAdmin.id });
+      await trx('sales')
+        .whereIn('user_id', extraUserIds)
+        .update({ user_id: defaultAdmin.id });
 
-    await trx('sales')
-      .whereNotNull('voided_by')
-      .whereIn('voided_by', extraUserIds)
-      .update({ voided_by: defaultAdmin.id });
+      await trx('sales')
+        .whereNotNull('voided_by')
+        .whereIn('voided_by', extraUserIds)
+        .update({ voided_by: defaultAdmin.id });
 
-    await trx('inventory_transactions')
-      .whereIn('user_id', extraUserIds)
-      .update({ user_id: defaultAdmin.id });
+      await trx('inventory_transactions')
+        .whereIn('user_id', extraUserIds)
+        .update({ user_id: defaultAdmin.id });
 
-    await trx('audit_logs')
-      .whereIn('user_id', extraUserIds)
-      .update({ user_id: defaultAdmin.id });
+      await trx('audit_logs')
+        .whereIn('user_id', extraUserIds)
+        .update({ user_id: defaultAdmin.id });
 
-    await trx('claim_status_history')
-      .whereIn('user_id', extraUserIds)
-      .update({ user_id: defaultAdmin.id });
+      await trx('claim_status_history')
+        .whereIn('user_id', extraUserIds)
+        .update({ user_id: defaultAdmin.id });
 
-    await trx('warranty_claims')
-      .whereIn('created_by', extraUserIds)
-      .update({ created_by: defaultAdmin.id });
+      await trx('warranty_claims')
+        .whereIn('created_by', extraUserIds)
+        .update({ created_by: defaultAdmin.id });
 
-    await trx('import_logs')
-      .whereIn('user_id', extraUserIds)
-      .update({ user_id: defaultAdmin.id });
+      await trx('import_logs')
+        .whereIn('user_id', extraUserIds)
+        .update({ user_id: defaultAdmin.id });
 
-    await trx('users')
-      .whereIn('id', extraUserIds)
-      .delete();
+      await trx('users')
+        .whereIn('id', extraUserIds)
+        .delete();
+    }
   }
 
-  // Insert or update each official store team member
+  // Insert missing store team members; preserve existing user credentials and profiles
   for (const teamMember of STORE_TEAM_USERS) {
     const existingUser = await trx('users')
       .whereRaw('lower(username) = lower(?)', [teamMember.username])
       .first('id', 'username');
 
-    const passwordHash = await hashPassword(teamMember.password);
-
-    if (existingUser) {
-      await trx('users')
-        .where({ id: existingUser.id })
-        .update({
-          full_name: teamMember.full_name,
-          role: teamMember.role,
-          password_hash: passwordHash,
-          status: 'active',
-          must_change_password: false,
-          failed_attempts: 0,
-          locked_until: null,
-        });
-    } else {
+    if (!existingUser) {
+      const password = resolveTeamPasswordFromEnv(teamMember.role);
+      const passwordHash = await hashPassword(password);
       await trx('users').insert({
         username: teamMember.username,
         password_hash: passwordHash,
         full_name: teamMember.full_name,
         role: teamMember.role,
         status: 'active',
-        must_change_password: false,
+        must_change_password: process.env.PC_DEMO_MUST_CHANGE_PASSWORD !== 'false',
         failed_attempts: 0,
         locked_until: null,
       });
@@ -765,6 +799,31 @@ async function seedStoreTeam(trx, defaultAdmin) {
 // ============================================================================
 
 /**
+ * Validates that destructive PC_SEED_WIPE=YES cleanup is explicitly confirmed for the
+ * exact target database name and passes the target host guard, preventing accidental
+ * cleanup of an ordinary local `microledger` database.
+ *
+ * @param {string|undefined} connectionString - PostgreSQL connection URL.
+ * @returns {void}
+ */
+export function assertPcSeedWipeConfirmed(connectionString) {
+  assertDestructiveOperationAllowed(connectionString);
+
+  if (!connectionString) {
+    throw new Error('DATABASE_URL is required when PC_SEED_WIPE=YES is set');
+  }
+
+  const dbName = decodeURIComponent(new URL(connectionString).pathname.replace(/^\/+/, ''));
+  const confirmedTarget = process.env.PC_SEED_WIPE_TARGET?.trim();
+
+  if (!dbName || confirmedTarget !== dbName) {
+    throw new Error(
+      `Refusing PC_SEED_WIPE=YES against database "${dbName || 'unknown'}": set PC_SEED_WIPE_TARGET=${dbName || '<db_name>'} to explicitly confirm destructive cleanup on an isolated dev/UAT database.`
+    );
+  }
+}
+
+/**
  * Main Knex seed execution function.
  * Wraps all operations inside a single transactional boundary to ensure
  * atomic completion and zero partial data corruption.
@@ -772,40 +831,37 @@ async function seedStoreTeam(trx, defaultAdmin) {
  * @param {import('knex').Knex} knex - Active Knex database connection.
  */
 export async function seed(knex) {
+  const shouldWipeDummyData = process.env.PC_SEED_WIPE === 'YES';
+  if (shouldWipeDummyData) {
+    assertPcSeedWipeConfirmed(process.env.DATABASE_URL);
+  }
+
   await knex.transaction(async (trx) => {
     // ------------------------------------------------------------------------
-    // Step A: Locate or ensure root admin user exists
+    // Step A: Require an active Admin account (provisioned by 001_initial_admin.js)
     // ------------------------------------------------------------------------
-    let adminUser = await trx('users')
-      .where({ role: 'admin' })
+    const adminUser = await trx('users')
+      .where({ role: 'admin', status: 'active' })
       .orderBy('id', 'asc')
       .first('id', 'username');
 
     if (!adminUser) {
-      const defaultPasswordHash = await hashPassword('adminpassword123');
-      const [newAdmin] = await trx('users')
-        .insert({
-          username: 'admin',
-          password_hash: defaultPasswordHash,
-          full_name: 'System Admin',
-          role: 'admin',
-          status: 'active',
-          must_change_password: false,
-        })
-        .returning(['id', 'username']);
-
-      adminUser = newAdmin;
+      throw new Error(
+        'An active Admin account is required before running seed:pc. Run `npm run seed` first with INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_PASSWORD, and INITIAL_ADMIN_FULL_NAME.'
+      );
     }
 
     // ------------------------------------------------------------------------
-    // Step B: Comprehensive Surgical Wipe of All Dummy Artifacts
+    // Step B: Optional Surgical Wipe of Dummy Artifacts (requires PC_SEED_WIPE=YES)
     // ------------------------------------------------------------------------
-    await safelyRemoveDummyData(trx);
+    if (shouldWipeDummyData) {
+      await safelyRemoveDummyData(trx);
+    }
 
     // ------------------------------------------------------------------------
-    // Step C: Provision the Exact Store Team (6 Users)
+    // Step C: Provision Missing Store Team Accounts (Non-Destructive by Default)
     // ------------------------------------------------------------------------
-    await seedStoreTeam(trx, adminUser);
+    await seedStoreTeam(trx, adminUser, { allowWipe: shouldWipeDummyData });
 
     const activeAdmin = await trx('users')
       .where({ username: 'admin' })
@@ -936,34 +992,37 @@ export async function seed(knex) {
 
       const existingProduct = await trx('products')
         .whereRaw('lower(sku) = lower(?)', [item.sku])
-        .first('id', 'sku');
+        .first('id', 'sku', 'name', 'cost_price', 'selling_price', 'stock_qty', 'warranty_months');
 
       if (existingProduct) {
-        await trx('products')
-          .where({ id: existingProduct.id })
-          .update({
-            name: item.name,
-            category_id: categoryId,
-            unit: item.unit,
-            cost_price: item.cost_price,
-            selling_price: item.selling_price,
-            stock_qty: finalStockQty,
-            reorder_level: item.reorder_level,
-            warranty_months: item.warranty_months,
-            tracks_serial: item.tracks_serial,
-            status: 'active',
-          });
+        if (shouldWipeDummyData) {
+          await trx('products')
+            .where({ id: existingProduct.id })
+            .update({
+              name: item.name,
+              category_id: categoryId,
+              unit: item.unit,
+              cost_price: item.cost_price,
+              selling_price: item.selling_price,
+              stock_qty: finalStockQty,
+              reorder_level: item.reorder_level,
+              warranty_months: item.warranty_months,
+              tracks_serial: item.tracks_serial,
+              status: 'active',
+            });
+        }
 
         productRecordMap.set(item.sku, {
           id: existingProduct.id,
           sku: item.sku,
-          name: item.name,
-          cost_price: item.cost_price,
-          selling_price: item.selling_price,
+          name: shouldWipeDummyData ? item.name : existingProduct.name,
+          cost_price: shouldWipeDummyData ? item.cost_price : existingProduct.cost_price,
+          selling_price: shouldWipeDummyData ? item.selling_price : existingProduct.selling_price,
           opening_qty: item.opening_qty,
           sold_qty: item.sold_qty,
-          stock_qty: finalStockQty,
-          warranty_months: item.warranty_months,
+          stock_qty: shouldWipeDummyData ? finalStockQty : existingProduct.stock_qty,
+          warranty_months: shouldWipeDummyData ? item.warranty_months : existingProduct.warranty_months,
+          newlyInserted: false,
         });
       } else {
         const [insertedProduct] = await trx('products')
@@ -992,6 +1051,7 @@ export async function seed(knex) {
           sold_qty: item.sold_qty,
           stock_qty: finalStockQty,
           warranty_months: item.warranty_months,
+          newlyInserted: true,
         });
       }
     }
@@ -999,15 +1059,18 @@ export async function seed(knex) {
     // ------------------------------------------------------------------------
     // Step H: Stock Ledger Invariant (SRS-INV-02, AC-015a) - Opening Balances
     // ------------------------------------------------------------------------
-    // Clear any previous inventory transactions for the 6 authentic products
-    // so we can record clean opening and sale ledger rows matching final stock.
     const authenticProductIds = Array.from(productRecordMap.values()).map((p) => p.id);
 
-    await trx('inventory_transactions')
-      .whereIn('product_id', authenticProductIds)
-      .delete();
+    if (shouldWipeDummyData) {
+      await trx('inventory_transactions')
+        .whereIn('product_id', authenticProductIds)
+        .delete();
+    }
 
     for (const product of productRecordMap.values()) {
+      if (!shouldWipeDummyData && !product.newlyInserted) {
+        continue;
+      }
       await trx('inventory_transactions').insert({
         product_id: product.id,
         type: 'opening',
@@ -1022,16 +1085,18 @@ export async function seed(knex) {
     // ------------------------------------------------------------------------
     // Step I: Seed Sample Completed Sales with Authentic Serials & Warranties
     // ------------------------------------------------------------------------
-    // Clean all previous transactional sales/warranties in strict reverse FK order
-    await trx('claim_status_history').delete();
-    await trx('warranty_claims').delete();
-    await trx('warranties').delete();
-    await trx('sale_return_item_serials').delete();
-    await trx('sale_return_items').delete();
-    await trx('sale_returns').delete();
-    await trx('sale_item_serials').delete();
-    await trx('sale_items').delete();
-    await trx('sales').delete();
+    if (shouldWipeDummyData) {
+      // Clean previous transactional sales/warranties only when PC_SEED_WIPE=YES
+      await trx('claim_status_history').delete();
+      await trx('warranty_claims').delete();
+      await trx('warranties').delete();
+      await trx('sale_return_item_serials').delete();
+      await trx('sale_return_items').delete();
+      await trx('sale_returns').delete();
+      await trx('sale_item_serials').delete();
+      await trx('sale_items').delete();
+      await trx('sales').delete();
+    }
 
     // Define authentic completed sales with realistic dates and genuine manufacturer serials
     const customerAId = customerMap.get('Nguyen Van A');
@@ -1047,6 +1112,7 @@ export async function seed(knex) {
 
     const sampleSalesDefinitions = [
       {
+        idempotencyKey: 'PC_DEMO_SALE_01',
         saleDate: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
         customerId: customerAId,
         paymentMethod: 'card',
@@ -1062,6 +1128,7 @@ export async function seed(knex) {
         ],
       },
       {
+        idempotencyKey: 'PC_DEMO_SALE_02',
         saleDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
         customerId: customerBId,
         paymentMethod: 'bank_transfer',
@@ -1077,6 +1144,7 @@ export async function seed(knex) {
         ],
       },
       {
+        idempotencyKey: 'PC_DEMO_SALE_03',
         saleDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
         customerId: customerCId,
         paymentMethod: 'cash',
@@ -1094,18 +1162,26 @@ export async function seed(knex) {
     ];
 
     for (const saleDef of sampleSalesDefinitions) {
-      let subtotal = 0;
-      for (const itemDef of saleDef.items) {
-        subtotal += Number(itemDef.product.selling_price);
+      const existingSale = await trx('sales')
+        .where({ idempotency_key: saleDef.idempotencyKey })
+        .first('id');
+      const allProductsNew = saleDef.items.every((itemDef) => itemDef.product.newlyInserted);
+      if (existingSale || (!shouldWipeDummyData && !allProductsNew)) {
+        continue;
       }
 
-      const subtotalFormatted = subtotal.toFixed(2);
+      let subtotalMinor = 0n;
+      for (const itemDef of saleDef.items) {
+        subtotalMinor += toMinorUnitsBigInt(itemDef.product.selling_price);
+      }
+
+      const subtotalFormatted = fromMinorUnitsBigInt(subtotalMinor);
       const discountFormatted = '0.00';
       const totalFormatted = subtotalFormatted;
 
       const [insertedSale] = await trx('sales')
         .insert({
-          idempotency_key: `PC_SALE_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          idempotency_key: saleDef.idempotencyKey,
           user_id: cashierUserId,
           customer_id: saleDef.customerId,
           sold_at: saleDef.saleDate,
@@ -1179,68 +1255,75 @@ export async function seed(knex) {
     const customerDId = customerMap.get('Le Van Cuong');
     const voidedDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
 
-    const [voidedSale] = await trx('sales')
-      .insert({
-        idempotency_key: `PC_VOID_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        user_id: cashierUserId,
-        customer_id: customerDId,
-        sold_at: voidedDate,
-        subtotal: kingstonSsd.selling_price,
-        discount_amount: '0.00',
-        total: kingstonSsd.selling_price,
-        payment_method: 'cash',
-        status: 'voided',
-        voided_by: auditUserId,
-        voided_at: voidedDate,
-        void_reason: 'Customer requested order change to higher capacity NVMe SSD',
-      })
-      .returning(['id', 'sale_no']);
+    const voidedIdempotencyKey = 'PC_DEMO_VOID_01';
+    const existingVoidedSale = await trx('sales')
+      .where({ idempotency_key: voidedIdempotencyKey })
+      .first('id');
 
-    const [voidedSaleItem] = await trx('sale_items')
-      .insert({
-        sale_id: voidedSale.id,
-        product_id: kingstonSsd.id,
-        sku_snapshot: kingstonSsd.sku,
-        name_snapshot: kingstonSsd.name,
-        quantity: 1,
-        unit_price: kingstonSsd.selling_price,
-        line_total: kingstonSsd.selling_price,
-      })
-      .returning(['id']);
+    if (!existingVoidedSale && (shouldWipeDummyData || kingstonSsd.newlyInserted)) {
+      const [voidedSale] = await trx('sales')
+        .insert({
+          idempotency_key: voidedIdempotencyKey,
+          user_id: cashierUserId,
+          customer_id: customerDId,
+          sold_at: voidedDate,
+          subtotal: kingstonSsd.selling_price,
+          discount_amount: '0.00',
+          total: kingstonSsd.selling_price,
+          payment_method: 'cash',
+          status: 'voided',
+          voided_by: auditUserId,
+          voided_at: voidedDate,
+          void_reason: 'Customer requested order change to higher capacity NVMe SSD',
+        })
+        .returning(['id', 'sale_no']);
 
-    // Record serial with released_at for the voided item
-    await trx('sale_item_serials').insert({
-      sale_item_id: voidedSaleItem.id,
-      product_id: kingstonSsd.id,
-      serial_no: 'KST-SN-990432-500G-00299',
-      released_at: voidedDate,
-    });
+      const [voidedSaleItem] = await trx('sale_items')
+        .insert({
+          sale_id: voidedSale.id,
+          product_id: kingstonSsd.id,
+          sku_snapshot: kingstonSsd.sku,
+          name_snapshot: kingstonSsd.name,
+          quantity: 1,
+          unit_price: kingstonSsd.selling_price,
+          line_total: kingstonSsd.selling_price,
+        })
+        .returning(['id']);
 
-    // Write sale deduction and immediate void reversal ledger rows (net change: 0)
-    await trx('inventory_transactions').insert([
-      {
+      // Record serial with released_at for the voided item
+      await trx('sale_item_serials').insert({
+        sale_item_id: voidedSaleItem.id,
         product_id: kingstonSsd.id,
-        type: 'sale',
-        quantity_change: -1,
-        balance_after: kingstonSsd.stock_qty - 1,
-        reference_type: 'sale',
-        reference_id: voidedSale.id,
-        reason: `Sale ${voidedSale.sale_no}`,
-        user_id: cashierUserId,
-        created_at: voidedDate,
-      },
-      {
-        product_id: kingstonSsd.id,
-        type: 'void_reversal',
-        quantity_change: 1,
-        balance_after: kingstonSsd.stock_qty,
-        reference_type: 'sale',
-        reference_id: voidedSale.id,
-        reason: `Void reversal for ${voidedSale.sale_no}`,
-        user_id: auditUserId,
-        created_at: voidedDate,
-      },
-    ]);
+        serial_no: 'KST-SN-990432-500G-00299',
+        released_at: voidedDate,
+      });
+
+      // Write sale deduction and immediate void reversal ledger rows (net change: 0)
+      await trx('inventory_transactions').insert([
+        {
+          product_id: kingstonSsd.id,
+          type: 'sale',
+          quantity_change: -1,
+          balance_after: kingstonSsd.stock_qty - 1,
+          reference_type: 'sale',
+          reference_id: voidedSale.id,
+          reason: `Sale ${voidedSale.sale_no}`,
+          user_id: cashierUserId,
+          created_at: voidedDate,
+        },
+        {
+          product_id: kingstonSsd.id,
+          type: 'void_reversal',
+          quantity_change: 1,
+          balance_after: kingstonSsd.stock_qty,
+          reference_type: 'sale',
+          reference_id: voidedSale.id,
+          reason: `Void reversal for ${voidedSale.sale_no}`,
+          user_id: auditUserId,
+          created_at: voidedDate,
+        },
+      ]);
+    }
 
   });
 }

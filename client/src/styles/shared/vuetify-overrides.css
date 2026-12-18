@@ -6,9 +6,8 @@
    Sales, Reports, Products, POS, Customers, Inventory, Users, Warranties
    ========================================================================== */
 
-/* Universal compact input field styling adhering to Vuetify body-2 scale */
+/* Universal compact input field styling adhering to Vuetify typography */
 .v-field--density-compact {
-  font-size: 0.875rem !important;
   min-height: 40px !important;
   border-radius: 9px !important;
 }
@@ -17,24 +16,20 @@
   min-height: 38px !important;
   padding-top: 6px !important;
   padding-bottom: 6px !important;
-  font-size: 0.875rem !important;
   color: #354157 !important;
 }
 
 .v-field--density-compact .v-field-label,
 .v-field--density-compact .v-label {
-  font-size: 0.875rem !important;
   color: #8993a4 !important;
 }
 
 .v-field--density-compact .v-select__selection-text {
-  font-size: 0.875rem !important;
   color: #354157 !important;
 }
 
 .v-field--density-compact .v-field__append-inner .v-icon,
 .v-field--density-compact .v-field__prepend-inner .v-icon {
-  font-size: 1.125rem !important;
   color: #8993a4 !important;
 }
 
@@ -49,11 +44,9 @@
   min-height: 36px !important;
   padding: 6px 12px !important;
   border-radius: 6px !important;
-  font-size: 0.875rem !important;
 }
 
 .v-overlay__content .v-list-item-title {
-  font-size: 0.875rem !important;
   color: #354157 !important;
   font-weight: 500 !important;
   line-height: 1.4 !important;
@@ -74,7 +67,6 @@
   height: 42px !important;
   background: #fafbfc !important;
   color: #7c889b !important;
-  font-size: 0.75rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.55px !important;
   text-transform: uppercase !important;
@@ -85,14 +77,12 @@
 .v-data-table .v-data-table__td {
   height: 52px !important;
   color: #3e4b61 !important;
-  font-size: 0.875rem !important;
   border-bottom: 1px solid #f0f2f6 !important;
 }
 
 .v-data-table-footer {
   min-height: 48px !important;
   color: #7c889b !important;
-  font-size: 0.75rem !important;
 }
 
 .v-data-table-footer .v-field {
@@ -101,20 +91,7 @@
 
 .v-data-table-footer .v-field__input {
   min-height: 28px !important;
-  font-size: 0.75rem !important;
   padding: 2px 6px !important;
-}
-
-.v-data-table-footer .v-select__selection-text {
-  font-size: 0.75rem !important;
-}
-
-.v-data-table-footer .v-data-table-footer__info {
-  font-size: 0.75rem !important;
-}
-
-.v-data-table-footer .v-data-table-footer__items-per-page {
-  font-size: 0.75rem !important;
 }
 
 /* Universal Action Buttons within Toolbars */
@@ -122,7 +99,6 @@
 .action-btn {
   min-height: 38px !important;
   height: 38px !important;
-  font-size: 0.75rem !important;
   font-weight: 600 !important;
   padding: 0 16px !important;
 }

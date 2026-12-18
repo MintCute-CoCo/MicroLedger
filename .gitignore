@@ -20,5 +20,10 @@ server/backups/*
 data/
 server/data/
 
+# Graphify transient cache, state, signature, and manifest files (keep graph.json, graph.html, GRAPH_REPORT.md)
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/manifest.json
+
 
 

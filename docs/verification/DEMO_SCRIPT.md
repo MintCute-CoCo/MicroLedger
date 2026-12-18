@@ -18,10 +18,10 @@
 ### Pre-Demo Checklist (2 minutes before presentation)
 - [ ] Backend API running: `http://localhost:3000` (`npm run dev` in `server/`).
 - [ ] Frontend client running: `http://localhost:5173` (`npm run dev` in `client/`).
-- [ ] Realistic PC hardware catalog seeded: `npm run seed:pc` (or `npm run seed:uat` for 500 products).
+- [ ] Realistic PC hardware catalog seeded: `npm run seed` followed by `npm run seed:pc` (or `$env:UAT_SEED_CONFIRM='YES'; npm run seed:uat` for 500 products).
 - [ ] Two browser tabs or windows open:
-  - **Window A (Desktop view)**: Chrome Incognito for **Admin** (`admin` / `adminpassword123`)
-  - **Window B (Mobile Device Emulation - 360 px width)**: Chrome Device Mode for **Staff** (`minhanh` / `staffpassword123`)
+  - **Window A (Desktop view)**: Chrome Incognito for **Admin** (`admin`, using `INITIAL_ADMIN_PASSWORD` from `server/.env`)
+  - **Window B (Mobile Device Emulation - 360 px width)**: Chrome Device Mode for **Staff** (`minhanh`, using `PC_DEMO_STAFF_PASSWORD`)
 - [ ] Terminal window open to run automated test verification.
 - [ ] **API Availability**: Verify PostgreSQL and the Node.js API are running before presenting. The client requires the API; standalone/offline mode is out of scope (SRS §1.2).
 - [ ] **Interactive Explainer Window**: `MicroLedger_Explainer.html` open in a separate browser tab to visually walk through architectural tiers, request lifecycles, and dataflow mutations during Q&A.

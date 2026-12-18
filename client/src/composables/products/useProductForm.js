@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
 import { useNotificationsStore } from '../../stores/notifications.js';
 import { fieldErrorsFrom } from '../../utils/fieldErrors.js';
@@ -100,9 +100,11 @@ export function useProductForm({
     }
   }
 
-  onBeforeUnmount(() => {
-    revokeObjectPreview();
-  });
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => {
+      revokeObjectPreview();
+    });
+  }
 
   /**
    * Default blank product draft.

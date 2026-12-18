@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { apiDownload } from '../../api/client.js';
-import { toPaymentMethodParam } from './useSalesFilters.js';
+import { appendSalesFilterParams } from './useSalesFilters.js';
 
 /**
  * Composable providing Excel file generation and download for filtered sales records.
@@ -35,41 +35,9 @@ export function useSalesExport({ filters }) {
 
     const queryParams = new URLSearchParams({
       format: 'xlsx',
-      from_date: filters.fromDate.value,
-      to_date: filters.toDate.value,
     });
 
-    const searchKeyword = (filters.search.value || '').trim();
-    if (searchKeyword) {
-      queryParams.set('q', searchKeyword);
-    }
-
-    if (filters.status.value !== 'All statuses') {
-      queryParams.set('status', filters.status.value.toLowerCase());
-    }
-
-    if (filters.payment.value !== 'All payments') {
-      const mappedPayment = toPaymentMethodParam(filters.payment.value);
-      if (mappedPayment) {
-        queryParams.set('payment_method', mappedPayment);
-      }
-    }
-
-    if (filters.selectedUserId.value) {
-      queryParams.set('user_id', filters.selectedUserId.value);
-    }
-
-    if (filters.selectedCustomerId.value) {
-      queryParams.set('customer_id', filters.selectedCustomerId.value);
-    }
-
-    if (filters.minTotal.value !== '') {
-      queryParams.set('min_total', filters.minTotal.value);
-    }
-
-    if (filters.maxTotal.value !== '') {
-      queryParams.set('max_total', filters.maxTotal.value);
-    }
+    appendSalesFilterParams(queryParams, filters);
 
     exporting.value = true;
     exportError.value = '';

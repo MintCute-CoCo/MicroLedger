@@ -47,6 +47,7 @@ Use the following categorized documents according to the task:
 
 ## Rules for Using Documentation
 
+0. **Knowledge Graph First (`graphify-out/`):** Before reading through multiple architecture or module docs, check `graphify-out/GRAPH_REPORT.md` or query the knowledge graph (`graphify-out/graph.json`) using `.venv\Scripts\graphify.exe query "<question>"` / `explain` / `path` to orient yourself quickly.
 1. Treat the project documentation as the source of truth.
 2. Read the documentation relevant to the requested task before making significant changes.
 3. Do not invent requirements, roles, permissions, database relationships, or business rules when they are already documented.

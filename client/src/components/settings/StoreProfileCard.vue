@@ -17,9 +17,13 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  busy: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const emit = defineEmits(['clear-error', 'update:form']);
+const emit = defineEmits(['clear-error', 'update:form', 'save', 'revert']);
 
 /**
  * Emits updated form values and clear-error event for a specific field.
@@ -48,7 +52,7 @@ function handleFieldInput(fieldName, value) {
       </v-card-subtitle>
     </v-card-item>
 
-    <v-card-text class="pa-6">
+    <v-card-text class="pa-5">
       <v-row dense>
         <v-col cols="12" sm="6">
           <v-text-field
@@ -59,7 +63,7 @@ function handleFieldInput(fieldName, value) {
             :error-messages="props.fieldErrors.store_name"
             variant="outlined"
             density="compact"
-            hint="Appears prominently at the top of printed receipts"
+            hint="Appears at the top of printed receipts"
             persistent-hint
             @update:model-value="handleFieldInput('store_name', $event)"
           />
@@ -89,7 +93,7 @@ function handleFieldInput(fieldName, value) {
             :error-messages="props.fieldErrors.store_address"
             variant="outlined"
             density="compact"
-            hint="Full retail shop address printed on transaction slips"
+            hint="Shop address printed on receipts"
             persistent-hint
             @update:model-value="handleFieldInput('store_address', $event)"
           />
@@ -104,7 +108,7 @@ function handleFieldInput(fieldName, value) {
             :error-messages="props.fieldErrors.store_phone"
             variant="outlined"
             density="compact"
-            hint="Official contact phone for customer queries"
+            hint="Contact phone for customer queries"
             persistent-hint
             @update:model-value="handleFieldInput('store_phone', $event)"
           />
@@ -127,27 +131,50 @@ function handleFieldInput(fieldName, value) {
       </v-row>
 
       <!-- Live Thermal Receipt Slip Header Preview -->
-      <v-card
-        variant="flat"
+      <v-sheet
+        color="grey-lighten-5"
         rounded="lg"
-        class="bg-grey-lighten-4 pa-4 mt-4 border text-center"
+        border
+        class="pa-4 mt-4 text-center"
       >
         <div class="text-overline text-medium-emphasis mb-2 text-left">
-          RECEIPT BRANDING &amp; FOOTER PREVIEW (80MM THERMAL SLIP)
+          80MM RECEIPT PREVIEW
         </div>
-        <div class="pa-3 bg-white border rounded">
-          <ReceiptHeader
-            :store-name="props.form.store_name"
-            :store-tagline="props.form.store_tagline"
-            :store-address="props.form.store_address"
-            :store-phone="props.form.store_phone"
-          />
-          <v-divider class="my-3 border-dashed" />
-          <div class="text-caption text-medium-emphasis">
-            {{ props.form.receipt_footer || 'Please retain this physical receipt for customer service and returns.' }}
-          </div>
+        <ReceiptHeader
+          :store-name="props.form.store_name"
+          :store-tagline="props.form.store_tagline"
+          :store-address="props.form.store_address"
+          :store-phone="props.form.store_phone"
+        />
+        <v-divider class="my-3 border-dashed" />
+        <div class="text-caption text-medium-emphasis">
+          {{ props.form.receipt_footer || 'Please retain this physical receipt for customer service and returns.' }}
         </div>
-      </v-card>
+      </v-sheet>
+
+      <div class="d-flex flex-wrap ga-2 mt-5">
+        <v-btn
+          color="primary"
+          rounded="lg"
+          class="w-100 w-sm-auto"
+          :loading="props.busy"
+          :disabled="props.busy"
+          @click="emit('save')"
+        >
+          Save store settings
+        </v-btn>
+
+        <v-btn
+          variant="outlined"
+          color="secondary"
+          rounded="lg"
+          class="w-100 w-sm-auto"
+          :disabled="props.busy"
+          @click="emit('revert')"
+        >
+          Revert changes
+        </v-btn>
+      </div>
     </v-card-text>
   </v-card>
 </template>

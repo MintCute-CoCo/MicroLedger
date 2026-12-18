@@ -50,12 +50,12 @@ const {
             />
           </div>
           <div class="brand-text">
-            <div class="brand-name">MicroLedger</div>
-            <div class="brand-caption">Retail Operations</div>
+            <div class="brand-name text-h6 font-weight-bold">MicroLedger</div>
+            <div class="brand-caption text-overline">Retail Operations</div>
           </div>
         </div>
 
-        <div class="nav-label">Menu</div>
+        <div class="nav-label text-overline">Menu</div>
         <v-list
           nav
           class="nav-list"
@@ -85,10 +85,11 @@ const {
             title="Warranty report"
             rounded="lg"
             color="primary"
+            @click="mobile && (drawer = false)"
           />
         </v-list>
 
-        <div class="nav-label nav-label-lower">MANAGE</div>
+        <div class="nav-label nav-label-lower text-overline">MANAGE</div>
         <v-list
           nav
           class="nav-list"

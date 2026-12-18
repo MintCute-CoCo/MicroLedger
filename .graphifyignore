@@ -1,0 +1,8 @@
+# Exclude agent skills, tooling, and generated bundles from the project knowledge graph
+.agents/
+.claude/
+.taste-skill/
+.venv/
+backups/
+client/dist/
+MicroLedger_Explainer.html

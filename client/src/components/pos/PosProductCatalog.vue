@@ -99,20 +99,27 @@ const emit = defineEmits([
             :aria-label="`Add ${product.name} to cart`"
             @click="emit('add-product', product)"
           >
-            <v-card rounded="lg" variant="outlined" class="pa-2 w-100 text-left">
-              <div class="d-flex align-center ga-2">
-                <v-avatar color="primary" variant="tonal" rounded="lg" size="40">
+            <v-card rounded="lg" variant="outlined" class="pa-3 w-100 h-100 text-left d-flex flex-column justify-space-between">
+              <div>
+                <v-sheet
+                  color="grey-lighten-4"
+                  rounded="lg"
+                  height="104"
+                  class="d-flex align-center justify-center pa-2 mb-2"
+                >
                   <v-img
                     v-if="product.imageUrl || product.image"
                     :src="product.imageUrl || product.image"
-                    cover
+                    height="88"
+                    width="100%"
                     :alt="product.name"
                   >
                     <template #error>
                       <div class="d-flex align-center justify-center w-100 h-100">
                         <v-icon
                           :icon="props.categoryIcon(product.category)"
-                          size="large"
+                          size="40"
+                          color="primary"
                         />
                       </div>
                     </template>
@@ -120,18 +127,27 @@ const emit = defineEmits([
                   <v-icon
                     v-else
                     :icon="props.categoryIcon(product.category)"
-                    size="large"
+                    size="40"
+                    color="primary"
                   />
-                </v-avatar>
-                <div class="flex-grow-1 min-w-0 text-left">
-                  <div class="text-caption text-truncate">{{ product.sku }}</div>
-                  <div class="text-body-2 font-weight-bold text-truncate">
-                    {{ product.name }}
+                </v-sheet>
+
+                <div class="d-flex align-start justify-space-between ga-2">
+                  <div class="flex-grow-1 min-w-0 text-left">
+                    <div class="text-caption text-medium-emphasis">{{ product.sku }}</div>
+                    <div class="text-body-2 font-weight-bold text-break">
+                      {{ product.name }}
+                    </div>
                   </div>
+                  <v-icon
+                    icon="mdi-plus-circle-outline"
+                    color="primary"
+                    class="mt-1 flex-shrink-0"
+                  />
                 </div>
-                <v-icon icon="mdi-plus-circle-outline" color="primary" />
               </div>
-              <div class="d-flex align-center justify-space-between flex-wrap ga-1 mt-2">
+
+              <div class="d-flex align-center justify-space-between flex-wrap ga-1 mt-3 pt-2 border-t">
                 <strong class="text-body-2">{{ formatMoney(product.price) }}</strong>
                 <v-chip
                   v-if="product.stock <= product.reorder && product.stock > 0"
@@ -139,7 +155,7 @@ const emit = defineEmits([
                   size="x-small"
                   variant="tonal"
                 >
-                  Low stock
+                  Low stock ({{ product.stock }})
                 </v-chip>
                 <v-chip
                   v-else-if="product.stock === 0"

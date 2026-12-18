@@ -50,10 +50,11 @@ jobs:
           cache-dependency-path: |
             **/package-lock.json
 
-      - name: Install & Build Client
+      - name: Install, Test & Build Client
         working-directory: ${{ steps.paths.outputs.client_dir }}
         run: |
           npm ci
+          npm test
           npm run build
 
       - name: Install Server Dependencies
@@ -71,11 +72,14 @@ jobs:
           INITIAL_ADMIN_USERNAME: admin
           INITIAL_ADMIN_PASSWORD: adminpassword123
           INITIAL_ADMIN_FULL_NAME: System Admin
-          UAT_SEED_CONFIRM: YES
+          PC_DEMO_ADMIN_PASSWORD: adminpassword123
+          PC_DEMO_STAFF_PASSWORD: staffpassword123
+          PC_DEMO_MUST_CHANGE_PASSWORD: 'false'
         run: |
           npm run migrate
           npm run db:role
           npm run seed
+          npm run seed:pc
 
       - name: Run Server Automated Tests and Performance Benchmark
         if: steps.paths.outputs.has_server == 'true'

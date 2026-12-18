@@ -92,6 +92,7 @@ MicroLedger: a responsive web POS, inventory and warranty-tracking app for **one
 
 ## 9. Document map
 
+- **Knowledge Graph (`graphify-out/`):** Generated code & architecture graph (`graphify-out/graph.json`, `graphify-out/GRAPH_REPORT.md`, `graphify-out/graph.html`). Query this first (`.venv\Scripts\graphify.exe query "<question>"`) to inspect architecture and relationships without reading all docs.
 All project documentation is structured in `docs/`:
 - **Foundation (`docs/foundation/`)**: `PROJECT_OVERVIEW.md`, `PROJECT_CHARTER.md`, `PROBLEM_STATEMENT.md`, `OBJECTIVES.md`, `SCOPE.md`, `BSR.md`
 - **Requirements (`docs/requirements/`)**: `SRS.md` (authoritative), `USER_STORIES.md`, `ACCEPTANCE_CRITERIA.md`, `USER_ROLES.md`, `PRD_ALIGNMENT.md`

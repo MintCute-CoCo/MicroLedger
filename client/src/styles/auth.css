@@ -1,7 +1,7 @@
 /* Sign-in and authentication screens per UI_UX_WIREFRAMES.md §2.1 & §4.1 */
 
 .auth-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;

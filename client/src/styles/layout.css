@@ -65,7 +65,6 @@
 .brand-name {
   color: #202a3d;
   font-family: 'Manrope', sans-serif;
-  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.5px;
   line-height: 1.2;
@@ -75,7 +74,6 @@
 .brand-caption {
   margin-top: 2px;
   color: #8993a4;
-  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.8px;
   text-transform: uppercase;
@@ -133,7 +131,6 @@
 .nav-label {
   padding: 8px 11px 6px;
   color: #a0a9b8;
-  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.8px;
   text-transform: uppercase;
@@ -160,7 +157,6 @@
 
 .nav-list .v-list-item__prepend > .v-icon {
   opacity: 1;
-  font-size: 1.2rem;
 }
 
 .nav-label-lower {
@@ -243,7 +239,7 @@
 }
 
 .app-main {
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .topbar {

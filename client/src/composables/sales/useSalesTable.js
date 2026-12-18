@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue';
 import { apiRequest } from '../../api/client.js';
 import { toReturnMoneyCents } from '../returns/useReturns.js';
-import { formatPaymentMethod, toPaymentMethodParam } from './useSalesFilters.js';
+import { appendSalesFilterParams, formatPaymentMethod } from './useSalesFilters.js';
 
 /**
  * Standard table column headers for the sales register history.
@@ -109,45 +109,7 @@ export function useSalesTable({ filters }) {
       page_size: String(pageSize.value),
     });
 
-    const searchKeyword = (filters.search.value || '').trim();
-    if (searchKeyword) {
-      params.set('q', searchKeyword);
-    }
-
-    if (filters.status.value !== 'All statuses') {
-      params.set('status', filters.status.value.toLowerCase());
-    }
-
-    if (filters.payment.value !== 'All payments') {
-      const mappedPayment = toPaymentMethodParam(filters.payment.value);
-      if (mappedPayment) {
-        params.set('payment_method', mappedPayment);
-      }
-    }
-
-    if (filters.selectedUserId.value) {
-      params.set('user_id', filters.selectedUserId.value);
-    }
-
-    if (filters.selectedCustomerId.value) {
-      params.set('customer_id', filters.selectedCustomerId.value);
-    }
-
-    if (filters.fromDate.value) {
-      params.set('from_date', filters.fromDate.value);
-    }
-
-    if (filters.toDate.value) {
-      params.set('to_date', filters.toDate.value);
-    }
-
-    if (filters.minTotal.value !== '') {
-      params.set('min_total', filters.minTotal.value);
-    }
-
-    if (filters.maxTotal.value !== '') {
-      params.set('max_total', filters.maxTotal.value);
-    }
+    appendSalesFilterParams(params, filters);
 
     loading.value = true;
     try {

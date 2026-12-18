@@ -8,7 +8,7 @@
     "dev": "node --watch src/index.js",
     "migrate": "knex --knexfile knexfile.js migrate:latest",
     "migrate:rollback": "knex --knexfile knexfile.js migrate:rollback",
-    "seed": "knex --knexfile knexfile.js seed:run",
+    "seed": "knex --knexfile knexfile.js seed:run --specific=001_initial_admin.js",
     "seed:uat": "knex --knexfile knexfile.js seed:run --specific=002_uat_catalog.js",
     "seed:pc": "knex --knexfile knexfile.js seed:run --specific=003_pc_hardware_catalog.js",
     "db:role": "node src/db/create-app-role.js",
@@ -16,7 +16,7 @@
     "db:reset": "node src/db/reset.js",
     "backup": "node scripts/backup-restore.js",
     "backup:schedule": "node scripts/backup-restore.js --schedule",
-    "test": "node --test --test-concurrency=1 tests/*.test.js && npm run seed:pc"
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

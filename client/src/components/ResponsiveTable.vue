@@ -255,6 +255,7 @@ function updateMobilePage(targetPage) {
     :page="currentPage"
     :items-per-page="currentItemsPerPage"
     :items-per-page-options="itemsPerPageOptions"
+    :hide-default-footer="!items.length"
     :loading="loading"
     class="d-none d-sm-block"
     @update:options="onTableOptions"
@@ -311,7 +312,7 @@ function updateMobilePage(targetPage) {
       v-else-if="!mobileItems.length"
       variant="outlined"
       rounded="lg"
-      class="pa-6 text-center"
+      class="pa-4 text-center"
     >
       <v-icon
         icon="mdi-database-off-outline"

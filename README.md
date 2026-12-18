@@ -268,8 +268,11 @@ npm run migrate
 # Configure the restricted app_user role with append-only permissions
 npm run db:role
 
-# Seed the database with the initial Administrator and authentic PC hardware catalog
+# Seed the initial Administrator account and default store settings (001_initial_admin.js)
 npm run seed
+
+# Optional: seed the 6-product authentic PC hardware demo catalog and store team
+npm run seed:pc
 
 # Start the API server in watch mode
 npm run dev
@@ -303,12 +306,12 @@ Navigate to `http://localhost:5173` and log in with your credentials.
 
 ## 🔑 Default Seed Accounts
 
-When the database is populated via `npm run seed`, the following default accounts are provisioned:
+When the database is populated via `npm run seed`, the initial Administrator account (`INITIAL_ADMIN_USERNAME`) and default store settings are provisioned from environment variables. Running `npm run seed:pc` additionally provisions any missing demo store team accounts (2 Admins, 4 Staff) using `PC_DEMO_ADMIN_PASSWORD` and `PC_DEMO_STAFF_PASSWORD` (with `must_change_password: true` on first sign-in) and the 6-product PC hardware catalog:
 
-| Role | Username | Password | Access Privileges |
+| Role | Username | Password Source | Access Privileges |
 |---|---|---|---|
-| **Admin** | `admin` | `adminpassword123` | Full access: user management, catalog, stock adjustments, void sales, settings, audit logs, financial reports |
-| **Staff** | `staff` *(or UAT staff)* | Configured in seed | Operational access: POS sales, receiving stock-in, customer lookups, warranty claims. Cost prices and margins redacted. |
+| **Admin** | `admin`, `manager_duc` | `INITIAL_ADMIN_PASSWORD` / `PC_DEMO_ADMIN_PASSWORD` | Full access: user management, catalog, stock adjustments, void sales, settings, audit logs, financial reports |
+| **Staff** | `minhanh`, `cashier_lan`, `stock_tuan`, `stock_assistant` | `PC_DEMO_STAFF_PASSWORD` | Operational access: POS sales, receiving stock-in, customer lookups, warranty claims. Cost prices and margins redacted. |
 
 > *Note: For security best practices, always change default passwords in production or UAT deployments.*
 
@@ -333,9 +336,9 @@ When the database is populated via `npm run seed`, the following default account
 | `npm run migrate` | Executes all pending Knex database migrations |
 | `npm run migrate:rollback` | Rolls back the most recently executed migration batch |
 | `npm run db:role` | Creates and configures the restricted `app_user` PostgreSQL role |
-| `npm run seed` | Seeds default settings, administrator user, and base catalog |
-| `npm run seed:pc` | Seeds authentic Vietnamese PC hardware catalog (Intel, MSI, Corsair, WD) |
-| `npm run seed:uat` | Seeds 500-product enterprise catalog for UAT stress-testing |
+| `npm run seed` | Seeds default store settings and the initial Administrator account (`001_initial_admin.js`) |
+| `npm run seed:pc` | Seeds the 6-product authentic PC hardware demo catalog and missing team accounts (non-destructive by default; requires `PC_SEED_WIPE=YES` and `PC_SEED_WIPE_TARGET=<db_name>` on a guarded isolated dev/UAT DB for dummy cleanup) |
+| `npm run seed:uat` | Optional 500-product PC hardware UAT catalog (`UAT_SEED_CONFIRM=YES` required; guarded target) |
 | `npm test` | Executes the complete automated test suite using Node test runner |
 | `npm run db:clean` | Truncates transactional tables while preserving schema structure |
 | `npm run db:reset` | Performs a complete database wipe, re-migration, role setup, and re-seed |

@@ -1,15 +1,40 @@
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { apiRequest } from '../../api/client.js';
 
 /**
- * Available transaction status filter choices.
+ * Canonical sentinel value representing an unfiltered status or payment selection.
+ */
+export const UNFILTERED_SALE_VALUE = '';
+
+/**
+ * Available transaction status filter labels.
  */
 export const SALE_STATUS_OPTIONS = ['All statuses', 'Completed', 'Voided'];
 
 /**
- * Available payment method filter choices.
+ * Structured Vuetify status filter items separating display title from API value.
+ */
+export const SALE_STATUS_ITEMS = [
+  { title: 'All statuses', value: UNFILTERED_SALE_VALUE },
+  { title: 'Completed', value: 'completed' },
+  { title: 'Voided', value: 'voided' },
+];
+
+/**
+ * Available payment method filter labels.
  */
 export const SALE_PAYMENT_OPTIONS = ['All payments', 'Cash', 'Card', 'Bank transfer', 'Other'];
+
+/**
+ * Structured Vuetify payment filter items separating display title from API value.
+ */
+export const SALE_PAYMENT_ITEMS = [
+  { title: 'All payments', value: UNFILTERED_SALE_VALUE },
+  { title: 'Cash', value: 'cash' },
+  { title: 'Card', value: 'card' },
+  { title: 'Bank transfer', value: 'bank_transfer' },
+  { title: 'Other', value: 'other' },
+];
 
 /**
  * Maps a database payment method key to a human-readable title.
@@ -28,19 +53,98 @@ export function formatPaymentMethod(method) {
 }
 
 /**
- * Maps a human-readable payment filter label to the corresponding database query param.
+ * Maps a UI status value or label to the supported API query enum (`completed` | `voided`).
+ * Returns undefined for the unfiltered sentinel or empty values.
  *
- * @param {string} label - UI payment label.
- * @returns {string|undefined} Database enum value.
+ * @param {string|null|undefined} value - UI status value or label.
+ * @returns {string|undefined} Supported API status enum or undefined.
+ */
+export function toStatusParam(value) {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  if (normalized === 'completed' || normalized === 'voided') {
+    return normalized;
+  }
+  return undefined;
+}
+
+/**
+ * Maps a human-readable payment label or enum value to the corresponding API query param.
+ * Returns undefined for the unfiltered sentinel or empty values.
+ *
+ * @param {string|null|undefined} label - UI payment label or enum key.
+ * @returns {string|undefined} Database enum value or undefined.
  */
 export function toPaymentMethodParam(label) {
   const reverseMap = {
     Cash: 'cash',
+    cash: 'cash',
     Card: 'card',
+    card: 'card',
     'Bank transfer': 'bank_transfer',
+    bank_transfer: 'bank_transfer',
     Other: 'other',
+    other: 'other',
   };
   return reverseMap[label];
+}
+
+/**
+ * Appends active sales filter parameters to a URLSearchParams instance,
+ * omitting any unfiltered or empty values so list and export requests stay identical.
+ *
+ * @param {URLSearchParams} params - Target query params object.
+ * @param {Object} filterValues - Plain or ref-wrapped filter values.
+ * @returns {URLSearchParams} Populated query params.
+ */
+export function appendSalesFilterParams(params, filterValues) {
+  const read = (field) => (field && typeof field === 'object' && 'value' in field ? field.value : field);
+
+  const searchKeyword = String(read(filterValues.search) || '').trim();
+  if (searchKeyword) {
+    params.set('q', searchKeyword);
+  }
+
+  const statusParam = toStatusParam(read(filterValues.status));
+  if (statusParam) {
+    params.set('status', statusParam);
+  }
+
+  const paymentParam = toPaymentMethodParam(read(filterValues.payment));
+  if (paymentParam) {
+    params.set('payment_method', paymentParam);
+  }
+
+  const userId = read(filterValues.selectedUserId);
+  if (userId) {
+    params.set('user_id', String(userId));
+  }
+
+  const customerId = read(filterValues.selectedCustomerId);
+  if (customerId) {
+    params.set('customer_id', String(customerId));
+  }
+
+  const fromDate = read(filterValues.fromDate);
+  if (fromDate) {
+    params.set('from_date', fromDate);
+  }
+
+  const toDate = read(filterValues.toDate);
+  if (toDate) {
+    params.set('to_date', toDate);
+  }
+
+  const minTotal = read(filterValues.minTotal);
+  if (minTotal !== '' && minTotal !== null && minTotal !== undefined) {
+    params.set('min_total', String(minTotal));
+  }
+
+  const maxTotal = read(filterValues.maxTotal);
+  if (maxTotal !== '' && maxTotal !== null && maxTotal !== undefined) {
+    params.set('max_total', String(maxTotal));
+  }
+
+  return params;
 }
 
 /**
@@ -58,14 +162,14 @@ export function useSalesFilters({ onFilterChange }) {
   const search = ref('');
 
   /**
-   * Transaction status selection ('All statuses', 'Completed', 'Voided').
+   * Transaction status selection ('' = unfiltered, 'completed', 'voided').
    */
-  const status = ref('All statuses');
+  const status = ref(UNFILTERED_SALE_VALUE);
 
   /**
-   * Payment method selection ('All payments', 'Cash', 'Card', etc.).
+   * Payment method selection ('' = unfiltered, 'cash', 'card', 'bank_transfer', 'other').
    */
-  const payment = ref('All payments');
+  const payment = ref(UNFILTERED_SALE_VALUE);
 
   /**
    * Date range start boundary (YYYY-MM-DD).
@@ -185,18 +289,20 @@ export function useSalesFilters({ onFilterChange }) {
     }
   }
 
-  onMounted(() => {
-    loadFilterReferences();
-  });
+  if (getCurrentInstance()) {
+    onMounted(() => {
+      loadFilterReferences();
+    });
 
-  onBeforeUnmount(() => {
-    if (filterTimer) {
-      clearTimeout(filterTimer);
-    }
-    if (customerTimer) {
-      clearTimeout(customerTimer);
-    }
-  });
+    onBeforeUnmount(() => {
+      if (filterTimer) {
+        clearTimeout(filterTimer);
+      }
+      if (customerTimer) {
+        clearTimeout(customerTimer);
+      }
+    });
+  }
 
   return {
     search,
@@ -212,9 +318,10 @@ export function useSalesFilters({ onFilterChange }) {
     customers,
     customerOptions: customers,
     customerSearch,
-    statuses: SALE_STATUS_OPTIONS,
-    payments: SALE_PAYMENT_OPTIONS,
+    statuses: SALE_STATUS_ITEMS,
+    payments: SALE_PAYMENT_ITEMS,
     formatPaymentMethod,
+    toStatusParam,
     toPaymentMethodParam,
     loadFilterReferences,
   };

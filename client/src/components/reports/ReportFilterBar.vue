@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 /**
  * ============================================================================
@@ -140,6 +140,43 @@ const userDropdownOptions = computed(() => {
   return [defaultOption, ...mappedUsers];
 });
 
+const showAdvancedFilters = ref(false);
+
+/**
+ * Counts active secondary filters inside the collapsible Advanced filters area.
+ *
+ * @returns {number} Count of active advanced filters.
+ */
+const activeAdvancedCount = computed(() => {
+  let count = 0;
+  if (props.paymentMethod) count += 1;
+  if (props.categoryId) count += 1;
+  if (props.userId) count += 1;
+  return count;
+});
+
+/**
+ * Builds active secondary filter chips for quick visibility and clearing.
+ *
+ * @returns {Array<{ key: string, label: string, emitEvent: string }>} Active filter chips.
+ */
+const activeFilterChips = computed(() => {
+  const chips = [];
+  if (props.paymentMethod) {
+    const match = paymentOptions.find((o) => o.value === props.paymentMethod);
+    chips.push({ key: 'paymentMethod', label: `Payment: ${match?.title || props.paymentMethod}`, emitEvent: 'update:paymentMethod' });
+  }
+  if (props.categoryId) {
+    const match = categoryDropdownOptions.value.find((o) => o.value === String(props.categoryId));
+    chips.push({ key: 'categoryId', label: `Category: ${match?.title || props.categoryId}`, emitEvent: 'update:categoryId' });
+  }
+  if (props.userId) {
+    const match = userDropdownOptions.value.find((o) => o.value === String(props.userId));
+    chips.push({ key: 'userId', label: `Staff: ${match?.title || props.userId}`, emitEvent: 'update:userId' });
+  }
+  return chips;
+});
+
 /**
  * Emits submission event to trigger API report fetch.
  */
@@ -167,16 +204,36 @@ function handlePreset(presetCode) {
 </script>
 
 <template>
-  <div class="pa-4 pb-2">
+  <div class="pa-4 pb-3 border-b">
     <div class="d-flex flex-column flex-sm-row align-sm-center justify-space-between ga-2 mb-3">
       <div>
         <h2 class="text-h6 font-weight-bold mb-1">Grouped sales breakdown</h2>
         <p class="text-caption text-medium-emphasis mb-0">{{ groupCount }} groups match filters · Aggregated by {{ group }}</p>
       </div>
+      <v-btn
+        variant="outlined"
+        size="small"
+        rounded="lg"
+        :prepend-icon="showAdvancedFilters ? 'mdi-chevron-up' : 'mdi-tune-variant'"
+        :aria-expanded="showAdvancedFilters"
+        aria-controls="sales-report-advanced-filters"
+        @click="showAdvancedFilters = !showAdvancedFilters"
+      >
+        Advanced filters
+        <v-chip
+          v-if="activeAdvancedCount"
+          size="x-small"
+          color="primary"
+          variant="tonal"
+          class="ml-2"
+        >
+          {{ activeAdvancedCount }}
+        </v-chip>
+      </v-btn>
     </div>
 
-    <v-row dense>
-      <v-col cols="12" sm="6" md="4">
+    <v-row dense align="center">
+      <v-col cols="12" sm="6" md="2">
         <v-select
           :items="presetOptions"
           placeholder="Preset"
@@ -188,7 +245,7 @@ function handlePreset(presetCode) {
         />
       </v-col>
 
-      <v-col cols="12" sm="6" md="4">
+      <v-col cols="12" sm="6" md="3">
         <v-text-field
           :model-value="from"
           type="date"
@@ -201,7 +258,7 @@ function handlePreset(presetCode) {
         />
       </v-col>
 
-      <v-col cols="12" sm="6" md="4">
+      <v-col cols="12" sm="6" md="3">
         <v-text-field
           :model-value="to"
           type="date"
@@ -214,7 +271,7 @@ function handlePreset(presetCode) {
         />
       </v-col>
 
-      <v-col cols="12" sm="6" md="4">
+      <v-col cols="12" sm="6" md="2">
         <v-select
           :model-value="group"
           :items="groupingOptions"
@@ -226,44 +283,8 @@ function handlePreset(presetCode) {
         />
       </v-col>
 
-      <v-col cols="12" sm="6" md="4">
-        <v-select
-          :model-value="paymentMethod"
-          :items="paymentOptions"
-          label="Payment"
-          variant="outlined"
-          density="compact"
-          hide-details
-          @update:model-value="emit('update:paymentMethod', $event)"
-        />
-      </v-col>
-
-      <v-col cols="12" sm="6" md="4">
-        <v-select
-          :model-value="categoryId"
-          :items="categoryDropdownOptions"
-          label="Category"
-          variant="outlined"
-          density="compact"
-          hide-details
-          @update:model-value="emit('update:categoryId', $event)"
-        />
-      </v-col>
-
-      <v-col cols="12" sm="6" md="4">
-        <v-select
-          :model-value="userId"
-          :items="userDropdownOptions"
-          label="Staff"
-          variant="outlined"
-          density="compact"
-          hide-details
-          @update:model-value="emit('update:userId', $event)"
-        />
-      </v-col>
-
-      <v-col cols="12" md="auto" class="d-flex align-center">
-        <div class="d-flex ga-2 w-100">
+      <v-col cols="12" md="2" class="d-flex align-center justify-end">
+        <div class="d-flex ga-2 w-100 justify-md-end">
           <v-btn
             variant="outlined"
             rounded="lg"
@@ -286,6 +307,78 @@ function handlePreset(presetCode) {
         </div>
       </v-col>
     </v-row>
+
+    <v-expand-transition>
+      <div
+        v-show="showAdvancedFilters"
+        id="sales-report-advanced-filters"
+        class="mt-3 pt-3 border-t"
+      >
+        <v-row dense>
+          <v-col cols="12" sm="4">
+            <v-select
+              :model-value="paymentMethod"
+              :items="paymentOptions"
+              label="Payment"
+              variant="outlined"
+              density="compact"
+              hide-details
+              @update:model-value="emit('update:paymentMethod', $event)"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="4">
+            <v-select
+              :model-value="categoryId"
+              :items="categoryDropdownOptions"
+              label="Category"
+              variant="outlined"
+              density="compact"
+              hide-details
+              @update:model-value="emit('update:categoryId', $event)"
+            />
+          </v-col>
+
+          <v-col cols="12" sm="4">
+            <v-select
+              :model-value="userId"
+              :items="userDropdownOptions"
+              label="Staff"
+              variant="outlined"
+              density="compact"
+              hide-details
+              @update:model-value="emit('update:userId', $event)"
+            />
+          </v-col>
+        </v-row>
+      </div>
+    </v-expand-transition>
+
+    <div
+      v-if="activeFilterChips.length"
+      class="d-flex flex-wrap align-center ga-2 mt-3"
+    >
+      <span class="text-caption text-medium-emphasis">Active filters:</span>
+      <v-chip
+        v-for="chip in activeFilterChips"
+        :key="chip.key"
+        size="small"
+        variant="tonal"
+        color="primary"
+        closable
+        @click:close="emit(chip.emitEvent, '')"
+      >
+        {{ chip.label }}
+      </v-chip>
+      <v-btn
+        variant="text"
+        size="small"
+        color="primary"
+        @click="handleReset"
+      >
+        Clear filters
+      </v-btn>
+    </div>
   </div>
 </template>
 

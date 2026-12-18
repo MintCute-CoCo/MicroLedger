@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 /**
  * Inventory Transaction Ledger Historical Records Section
  *
@@ -6,6 +6,7 @@
  * Displays the immutable, append-only history of physical stock changes
  * (sales, stock-ins, initial opening seeds, void reversals, and adjustments).
  */
+import { computed } from 'vue';
 import ResponsiveTable from '../ResponsiveTable.vue';
 import { formatDateTime } from '../../utils/format.js';
 
@@ -71,6 +72,37 @@ function formatChange(value) {
   const prefix = value > 0 ? '+' : '';
   return `${prefix}${value}`;
 }
+
+/**
+ * Active filter chip descriptors for inventory movement history.
+ *
+ * @returns {Array<{ key: string, label: string, clear: Function }>} Active filter chips.
+ */
+const activeFilterChips = computed(() => {
+  const chips = [];
+  if (props.type && props.type !== 'all') {
+    const match = movementTypes.find((t) => t.value === props.type);
+    chips.push({ key: 'type', label: `Type: ${match?.title || props.type}`, clear: () => emit('update:type', 'all') });
+  }
+  if (props.from) {
+    chips.push({ key: 'from', label: `From: ${props.from}`, clear: () => emit('update:from', '') });
+  }
+  if (props.to) {
+    chips.push({ key: 'to', label: `To: ${props.to}`, clear: () => emit('update:to', '') });
+  }
+  return chips;
+});
+
+/**
+ * Clears all active movement filters in one click.
+ *
+ * @returns {void}
+ */
+function clearAllFilters() {
+  emit('update:type', 'all');
+  emit('update:from', '');
+  emit('update:to', '');
+}
 </script>
 
 <template>
@@ -118,6 +150,32 @@ function formatChange(value) {
           />
         </v-col>
       </v-row>
+
+      <div
+        v-if="activeFilterChips.length"
+        class="d-flex flex-wrap align-center ga-2 mt-3"
+      >
+        <span class="text-caption text-medium-emphasis">Active filters:</span>
+        <v-chip
+          v-for="chip in activeFilterChips"
+          :key="chip.key"
+          size="small"
+          variant="tonal"
+          color="primary"
+          closable
+          @click:close="chip.clear()"
+        >
+          {{ chip.label }}
+        </v-chip>
+        <v-btn
+          variant="text"
+          size="small"
+          color="primary"
+          @click="clearAllFilters"
+        >
+          Clear all
+        </v-btn>
+      </div>
     </v-card-text>
 
     <ResponsiveTable

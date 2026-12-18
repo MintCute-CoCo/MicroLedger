@@ -38,7 +38,7 @@ Per BRD §12, UAT requires at least 1 Store Administrator and 2 Staff Members:
 ## 3. Test Setup & Pre-conditions
 
 1. **Database Baseline:** PostgreSQL 16 running locally on port 5432.
-2. **Catalog Seed:** Run `npm run seed` and `npm run seed:uat` to populate 500 catalog items with realistic categories, varied stock levels, and warranty rules.
+2. **Catalog Seed:** Run `npm run seed` (initial admin + settings) and `$env:UAT_SEED_CONFIRM='YES'; npm run seed:uat` on a local/UAT database to populate 500 authentic PC hardware catalog items with realistic categories, varied stock levels, and warranty rules.
 3. **App Verification:** Run `npm test` in `server/` to confirm all 53 automated acceptance criteria (`AC-001` to `AC-043` from Phase 1–2 plus `AC-044` to `AC-053` from Phase 2.5) pass before starting interactive sessions. Note: current `003_pc_hardware_catalog.js` team seeds use `admin`, `manager_duc`, `minhanh`, `cashier_lan`, `stock_tuan`, and `stock_assistant`; `staff2` in §2 reflects the historical October 2026 UAT roster.
 
 ---

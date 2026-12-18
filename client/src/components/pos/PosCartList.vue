@@ -93,18 +93,23 @@ const emit = defineEmits([
     </v-card>
   </div>
 
-  <div
+  <v-sheet
     v-else
-    class="d-flex flex-column align-center text-center py-1 pos-empty-cart"
+    color="grey-lighten-5"
+    rounded="lg"
+    border
+    class="d-flex align-center ga-3 pa-3 mb-3 pos-empty-cart"
   >
     <v-icon
       icon="mdi-cart-outline"
-      size="32"
+      size="28"
       color="medium-emphasis"
     />
-    <div class="text-body-2 font-weight-medium">Your cart is waiting</div>
-    <div class="text-caption text-medium-emphasis">
-      Choose a product to start a sale.
+    <div class="text-left">
+      <div class="text-body-2 font-weight-medium">Your cart is waiting</div>
+      <div class="text-caption text-medium-emphasis">
+        Choose a product to start a sale.
+      </div>
     </div>
-  </div>
+  </v-sheet>
 </template>

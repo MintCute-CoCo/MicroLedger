@@ -216,6 +216,7 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | T-090 | PRD/BRD & SRS Appendix alignment | M | Must | — | — | Done |
 | T-091 | Final academic report & defense presentation prep | L | Must | T-089 | M4 | Done |
 | T-128 | Reconcile final defense rehearsal status with M4 gate | S | Must | T-091 | M4 | Done |
+| T-177 | Conduct live oral defense committee rehearsal | S | Must | T-099, T-128 | M4 | Open |
 
 ---
 
@@ -330,6 +331,8 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 | T-172 | Centralize infrastructure `TZ` access into `config/timezone.js` (`getStoreTimeZone`) | S | Should | T-060 | SRS-SET-01, D-16 | Done |
 | T-173 | Extract spreadsheet/CSV decoding into `imports/file-parser.js` & fix `app.js` 16-module comment | S | Should | T-046 | NFR-13 | Done |
 | T-174 | Add `Other` (`other`) POS/Sales payment mapping, remove `PosView` override, & align `page-content.css` with Vuetify flex utilities | S | Must | T-040 | SRS §3.6, AI_CONTEXT §3 | Done |
+| T-178 | Make seed commands safe, repeatable, and accurately documented | M | Must | T-005, T-165 | NFR-05, UAT_SETUP | Open |
+| T-179 | Improve POS product imagery, filter layouts, and empty states | M | Should | T-155, T-174 | SRS-IMG-04, SRS-FLT-01, SRS-UI-01 | Done |
 
 ## E18 — Warranty Lifecycle Integrity
 
@@ -337,3 +340,10 @@ Requirement references link directly to [`docs/requirements/SRS.md`](../requirem
 |---|---|:---:|:---:|---|---|:---:|
 | T-175 | Serialize claim creation with sale return and void workflows | M | Must | T-157, T-143 | SRS-RET-07, SRS-VOID-05, SRS-CLM-02, NFR-08 | Done |
 | T-176 | Preserve serial tracking semantics for historical sale lines | M | Must | T-154, T-157 | SRS-RET-06, SRS-RET-07, SRS-WAR-01 | Done |
+
+## E19 — Sales Filter State & API Contract
+
+| ID | Task | Size | Pri | Depends | Req | Status |
+|---|---|:---:|:---:|---|---|:---:|
+| T-180 | Fix Sales History filter options, query parity, and Clear all state | M | Must | T-179 | SRS-SAL-01, SRS-FLT-01, AC-042 | Open |
+| T-181 | Standardize shared CSS typography, 100dvh height, and Inventory filter chips | S | Should | T-179 | AI_CONTEXT §11, SRS-UI-01 | Done |
