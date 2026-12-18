@@ -80,7 +80,12 @@ describe('Server Reliability: Graceful Shutdown & DB_POOL_MAX Validation', () =>
       },
     });
 
-    await handleShutdown('SIGINT');
+    const keepAlive = setTimeout(() => {}, 250);
+    try {
+      await handleShutdown('SIGINT');
+    } finally {
+      clearTimeout(keepAlive);
+    }
 
     assert.equal(forcedCloseAll, true, 'Must force-close lingering connections after timeout');
     assert.equal(destroyCalls, 1, 'Must still destroy Knex pool after drain timeout');
